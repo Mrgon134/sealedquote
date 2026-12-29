@@ -1,0 +1,58 @@
+{
+  "author": "Irfan Zaen",
+  "bin": {
+    "sealedquote": "bin/sealedquote.mjs"
+  },
+  "bugs": {
+    "url": "https://github.com/Mrgon134/sealedquote/issues"
+  },
+  "description": "SealedQuote \u2014 the missing negotiation layer for agentic commerce. Buyer agents send an RFQ to many sellers, each replies with a sealed quote, negotiation is bounded to one round, an arbiter picks a winner against the buyer's private ceiling, a human consents, and the deal hands off to checkout with a SHA-256 receipt. Library + CLI + MCP, zero runtime dependencies.",
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./mcp": {
+      "types": "./src/mcp.d.ts",
+      "default": "./src/mcp.js"
+    }
+  },
+  "files": [
+    "src",
+    "bin",
+    "examples",
+    "demo",
+    "schemas",
+    "openapi.yaml",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "homepage": "https://github.com/Mrgon134/sealedquote#readme",
+  "keywords": [
+    "mcp",
+    "agentic-commerce",
+    "negotiation",
+    "rfq",
+    "ai-agents",
+    "procurement"
+  ],
+  "license": "MIT",
+  "main": "./src/index.js",
+  "name": "sealedquote",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mrgon134/sealedquote.git"
+  },
+  "scripts": {
+    "demo": "node examples/b2b-procurement/demo.mjs",
+    "test": "node --test"
+  },
+  "sideEffects": false,
+  "type": "module",
+  "types": "./src/index.d.ts",
+  "version": "0.1.0"
+}
