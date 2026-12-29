@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sealedquote:schema:quote",
+  "title": "SealedQuote sealed quote",
+  "description": "A seller's sealed quote for an RFQ. Contains list/agreed totals only: no floor, bounds, or discount limits ever appear here. A countered total is the seller's pre-committed counterPrice total, never derived from the floor. Rejected quotes carry listTotal but no total.",
+  "type": "object",
+  "required": [
+    "sellerId",
+    "status",
+    "currency"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "sellerId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rfqId": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "quoted",
+        "accepted",
+        "countered",
+        "rejected",
+        "unavailable"
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "currency-mismatch",
+        "item-unavailable",
+        "insufficient-stock"
+      ]
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "qty"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "unitPrice": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "lineTotal": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "listTotal": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "round": {
+      "type": "integer",
+      "const": 1
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "unavailable"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "reason"
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "total"
+              ]
+            },
+            {
+              "required": [
+                "listTotal"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "quoted",
+              "accepted",
+              "countered"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "items",
+          "listTotal",
+          "total"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "rejected"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "items",
+          "listTotal"
+        ],
+        "not": {
+          "required": [
+            "total"
+          ]
+        }
+      }
+    }
+  ]
+}
