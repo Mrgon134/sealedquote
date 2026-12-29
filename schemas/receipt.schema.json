@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sealedquote:schema:receipt",
+  "title": "SealedQuote receipt",
+  "description": "SHA-256 integrity hash over the canonical JSON of payload. Integrity check only, not a signature and not proof of payment.",
+  "type": "object",
+  "required": [
+    "payload",
+    "hash"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "sellerId",
+        "shop",
+        "currency",
+        "items",
+        "listTotal",
+        "total",
+        "issuedAt",
+        "expiresAt"
+      ],
+      "properties": {
+        "sellerId": {
+          "type": "string"
+        },
+        "shop": {
+          "type": "string"
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "qty"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "qty": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "unitPrice": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "lineTotal": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "listTotal": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "issuedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": true
+    }
+  }
+}
