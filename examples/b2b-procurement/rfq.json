@@ -1,0 +1,10 @@
+{
+  "id": "rfq-demo-001",
+  "currency": "USD",
+  "items": [
+    {
+      "sku": "saas-seat",
+      "qty": 50
+    }
+  ]
+}
