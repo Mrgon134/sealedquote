@@ -1,0 +1,378 @@
+openapi: 3.1.0
+info:
+  title: SealedQuote HTTP API (design spec)
+  version: 0.1.0
+  description: |
+    SPEC ONLY — this document describes a designed HTTP API. There is no
+    hosted SealedQuote server and no HTTP server implementation yet; the
+    current implementation is the library + CLI + MCP server in this
+    package. An HTTP server wrapping the same core is on the roadmap.
+
+    SealedQuote is the missing negotiation layer for agentic commerce:
+    it sits before checkout. A buyer agent sends an RFQ to many sellers,
+    each seller replies with a sealed quote (floors never disclosed),
+    negotiation is bounded to one round per seller, an arbiter picks a
+    winner against the buyer's private ceiling (never echoed), a human
+    consents, and the deal hands off to the merchant's checkout with a
+    SHA-256 receipt. This spec does not claim ACP/UCP/AP2 compliance;
+    adapters for those protocols are roadmap items.
+
+    Amounts are integers in the smallest currency unit (e.g. USD cents).
+servers:
+  - url: https://example.com
+    description: Placeholder only — no live server exists. Self-host later.
+paths:
+  /rfq:
+    post:
+      operationId: submitRfq
+      summary: Submit an RFQ and collect sealed quotes from all sellers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Rfq'
+      responses:
+        '200':
+          description: Sealed quotes (or unavailable markers) per seller
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotesResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /quotes:
+    post:
+      operationId: requestQuotes
+      summary: Request sealed quotes for an RFQ without persisting it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rfq]
+              properties:
+                rfq:
+                  $ref: '#/components/schemas/Rfq'
+      responses:
+        '200':
+          description: Sealed quotes (or unavailable markers) per seller
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotesResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /negotiate:
+    post:
+      operationId: negotiate
+      summary: One negotiation round per seller for an RFQ at an offer total
+      description: |
+        Exactly one round per seller per product-id set (rfq.id and
+        quantities cannot reset it); a second attempt is rejected with
+        409 so sealed floors cannot be probed. A below-floor offer
+        counters only at the seller's pre-committed counterPrice total
+        (never derived from the floor), or is rejected with no counter.
+        A real deployment MUST authenticate callers and rate-limit this
+        endpoint, and arbitrate at most once per RFQ: repeated calls
+        against a secret ceiling are a binary-search oracle.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rfq, offer]
+              properties:
+                rfq:
+                  $ref: '#/components/schemas/Rfq'
+                offer:
+                  type: integer
+                  minimum: 1
+                  description: Offered total for all items, smallest currency unit.
+      responses:
+        '200':
+          description: Accepted/countered/rejected/unavailable quote per seller
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotesResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Negotiation round already used for this RFQ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /handoff:
+    post:
+      operationId: createHandoff
+      summary: Consent-gated checkout handoff for the winning quote
+      description: |
+        Fail-closed: consent must be boolean true, and agreedTotal must be
+        the list total or the exact negotiated total. Checkout/webhook
+        URLs come only from the seller catalog; the request cannot supply
+        or override them. Adapters:
+        checkout-url (merchant https URL + receipt hash), webhook
+        (payload object only, never sent by SealedQuote), whatsapp
+        (wa.me link). Nothing is charged or sent automatically.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sellerId, items, consent]
+              properties:
+                sellerId:
+                  type: string
+                items:
+                  type: array
+                  minItems: 1
+                  items:
+                    $ref: '#/components/schemas/RfqItem'
+                agreedTotal:
+                  type: integer
+                  minimum: 1
+                consent:
+                  type: boolean
+                  description: Must be true, set only after explicit human agreement.
+                adapter:
+                  type: string
+                  enum: [whatsapp, checkout-url, webhook]
+                  description: >-
+                    checkout-url/webhook URLs are taken from the seller
+                    catalog only; there is deliberately no checkoutUrl or
+                    webhookUrl request field.
+      responses:
+        '200':
+          description: Handoff with receipt and adapter result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Handoff'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          description: Consent missing or not boolean true
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /receipts/{id}:
+    get:
+      operationId: getReceipt
+      summary: Fetch a previously issued receipt by its hash id
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{64}$'
+          description: Receipt SHA-256 hash.
+      responses:
+        '200':
+          description: The receipt (payload + hash)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+        '404':
+          description: Unknown or expired receipt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  responses:
+    BadRequest:
+      description: Invalid request (messages never disclose floors or ceilings)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+    RfqItem:
+      type: object
+      required: [qty]
+      properties:
+        id:
+          type: string
+        sku:
+          type: string
+        qty:
+          type: integer
+          minimum: 1
+    Rfq:
+      type: object
+      required: [currency, items]
+      description: |
+        Buyer request for quote. The buyer's ceiling is not part of an RFQ
+        and must never be sent to sellers. See schemas/rfq.schema.json.
+      properties:
+        id:
+          type: string
+          maxLength: 128
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/RfqItem'
+    QuoteLine:
+      type: object
+      required: [id, qty]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        qty:
+          type: integer
+          minimum: 1
+        unitPrice:
+          type: integer
+          minimum: 1
+        lineTotal:
+          type: integer
+          minimum: 1
+    SealedQuote:
+      type: object
+      required: [sellerId, status, currency]
+      description: |
+        Sealed quote: totals only, never a floor or bound. A countered
+        total is the seller's pre-committed counter, never derived from
+        the floor; rejected quotes carry listTotal but no total.
+        See schemas/quote.schema.json.
+      properties:
+        sellerId:
+          type: string
+        rfqId:
+          type: string
+        status:
+          type: string
+          enum: [quoted, accepted, countered, rejected, unavailable]
+        reason:
+          type: string
+          enum: [currency-mismatch, item-unavailable, insufficient-stock]
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuoteLine'
+        listTotal:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 1
+        round:
+          type: integer
+          const: 1
+    QuotesResult:
+      type: object
+      required: [currency, quotes]
+      properties:
+        rfqId:
+          type: string
+        currency:
+          type: string
+        quotes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SealedQuote'
+    Receipt:
+      type: object
+      required: [payload, hash]
+      description: |
+        SHA-256 integrity hash over the canonical JSON of payload.
+        Integrity only, not a signature or proof of payment.
+        See schemas/receipt.schema.json.
+      properties:
+        hash:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        payload:
+          type: object
+          required: [sellerId, shop, currency, items, listTotal, total, issuedAt, expiresAt]
+          properties:
+            sellerId:
+              type: string
+            shop:
+              type: string
+            currency:
+              type: string
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/QuoteLine'
+            listTotal:
+              type: integer
+              minimum: 1
+            total:
+              type: integer
+              minimum: 1
+            issuedAt:
+              type: string
+              format: date-time
+            expiresAt:
+              type: string
+              format: date-time
+    Handoff:
+      type: object
+      required: [adapter, sellerId, currency, items, listTotal, total, receipt]
+      properties:
+        adapter:
+          type: string
+          enum: [whatsapp, checkout-url, webhook]
+        sellerId:
+          type: string
+        currency:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuoteLine'
+        listTotal:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 1
+        receipt:
+          $ref: '#/components/schemas/Receipt'
+        checkoutUrl:
+          type: string
+          format: uri
+        webhookPayload:
+          type: object
+          description: Payload object only; SealedQuote never sends it.
+          properties:
+            event:
+              type: string
+              const: sealedquote.handoff.created
+            receipt:
+              $ref: '#/components/schemas/Receipt'
+            order:
+              type: object
+        delivered:
+          type: boolean
+          const: false
+        whatsappUrl:
+          type: string
+          format: uri
