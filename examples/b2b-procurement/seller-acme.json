@@ -1,0 +1,29 @@
+{
+  "fictional": true,
+  "note": "FICTIONAL EXAMPLE seller — invented for the SealedQuote demo. Prices are USD cents. floorPrice/maxDiscountPct are the seller sealed floor and must never be disclosed to buyers. counterPrice is the pre-committed counter the seller agrees to disclose when an offer is below the floor.",
+  "shop": {
+    "id": "acme-supplies",
+    "name": "Acme Supplies (Fictional)",
+    "currency": "USD",
+    "checkoutUrl": "https://example.com/acme/checkout"
+  },
+  "products": [
+    {
+      "id": "saas-seat",
+      "name": "SaaS Seat (annual)",
+      "price": 12000,
+      "stock": 500,
+      "floorPrice": 10000,
+      "description": "Fictional per-seat annual license",
+      "counterPrice": 11250
+    },
+    {
+      "id": "support-plan",
+      "name": "Priority Support Plan (annual)",
+      "price": 49900,
+      "stock": 100,
+      "maxDiscountPct": 15,
+      "counterPrice": 46000
+    }
+  ]
+}
