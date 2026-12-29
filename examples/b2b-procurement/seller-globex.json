@@ -1,0 +1,29 @@
+{
+  "fictional": true,
+  "note": "FICTIONAL EXAMPLE seller — invented for the SealedQuote demo. Prices are USD cents. floorPrice/maxDiscountPct are the seller sealed floor and must never be disclosed to buyers. counterPrice is the pre-committed counter the seller agrees to disclose when an offer is below the floor.",
+  "shop": {
+    "id": "globex-it",
+    "name": "Globex IT (Fictional)",
+    "currency": "USD",
+    "checkoutUrl": "https://example.com/globex/checkout"
+  },
+  "products": [
+    {
+      "id": "saas-seat",
+      "name": "SaaS Seat (annual)",
+      "price": 11500,
+      "stock": 300,
+      "floorPrice": 10800,
+      "description": "Fictional per-seat annual license",
+      "counterPrice": 11200
+    },
+    {
+      "id": "support-plan",
+      "name": "Priority Support Plan (annual)",
+      "price": 45900,
+      "stock": 80,
+      "maxDiscountPct": 10,
+      "counterPrice": 43500
+    }
+  ]
+}
