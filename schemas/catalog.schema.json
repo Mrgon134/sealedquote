@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sealedquote:schema:catalog",
+  "title": "SealedQuote seller catalog",
+  "description": "Seller-side catalog (strict: unknown fields rejected). floorPrice/maxDiscountPct are the seller's sealed floor: keep this file server-side, never expose it to buyers or agents. counterPrice is the pre-committed counter disclosed when an offer is below the floor. Amounts are integers in the smallest currency unit.",
+  "type": "object",
+  "required": [
+    "shop",
+    "products"
+  ],
+  "properties": {
+    "fictional": {
+      "type": "boolean"
+    },
+    "note": {
+      "type": "string"
+    },
+    "shop": {
+      "type": "object",
+      "required": [
+        "name",
+        "currency"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "description": "Seller id slug; defaults to a slug of the shop name."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "whatsapp": {
+          "type": "string",
+          "pattern": "^[0-9]{8,15}$",
+          "description": "Optional; digits only, country code first. Enables the whatsapp handoff adapter."
+        },
+        "checkoutUrl": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "description": "Optional merchant https checkout URL for the checkout-url adapter. Catalog-only: handoff requests cannot override it."
+        },
+        "webhookUrl": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "description": "Optional https URL the webhook payload is intended for (never sent automatically). Catalog-only."
+        }
+      }
+    },
+    "products": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "price",
+          "stock"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "price": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "stock": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "description": {
+            "type": "string"
+          },
+          "floorPrice": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "SEALED seller floor. Never disclosed in quotes, negotiation, receipts, or errors."
+          },
+          "maxDiscountPct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 90,
+            "description": "SEALED seller bound. Never disclosed."
+          },
+          "counterPrice": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Pre-committed counter price disclosed when an offer is below the sealed bound; must satisfy bound <= counterPrice <= price. Omit to reject below-bound offers with no counter. Never computed from the bound."
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}
