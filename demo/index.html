@@ -1,0 +1,1400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SealedQuote — Quotes arrive sealed. Winners leave with proof.</title>
+<meta name="description" content="Interactive demo: sealed multi-seller RFQ, exactly one negotiation round, private buyer ceiling, arbiter winner or no-deal, human consent, and a verifiable receipt.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&amp;family=Fragment+Mono&amp;family=Hanken+Grotesk:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+  /* SealedQuote demo v3 — "Swiss auction catalogue, printed solid".
+     Solid surfaces only, hard borders, hard offset shadows, no decorative fills.
+     Display Bricolage Grotesque, body Hanken Grotesk, data Fragment Mono;
+     system fallbacks keep the page intact if the font CDN is unreachable. Contrast (WCAG, computed): ink on bone 16.11:1 ·
+     ink on paper 17.58:1 · bone on ink 16.11:1 · ink on signal 5.03:1 ·
+     deep green on bone 7.42:1 · bone on deep green 7.42:1 ·
+     ink on catalogue yellow 9.79:1 · muted ink on bone 6.42:1 ·
+     muted ink on paper 7.01:1 · signal on ink 5.03:1. */
+  :root{
+    --bone:#F2EFE6;
+    --paper:#FBF9F2;
+    --ink:#16130E;
+    --signal:#E4572E;
+    --signal-deep:#9E3410;
+    --green:#17573A;
+    --yellow:#E9B44C;
+    --muted:#5C5546;
+    --rule:#D8CFB4;
+    --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+    --body:"Hanken Grotesk",ui-sans-serif,system-ui,sans-serif;
+    --mono:"Fragment Mono",ui-monospace,monospace;
+    --ease-out:cubic-bezier(0.16,1,0.3,1);
+    --ease-std:cubic-bezier(0.4,0,0.2,1);
+  }
+  *{box-sizing:border-box;font-style:normal;font-synthesis:none}
+  html{scroll-behavior:smooth;scroll-padding-top:80px}
+  body{
+    margin:0;background:var(--bone);color:var(--ink);
+    font-family:var(--body);font-size:1rem;line-height:1.6;
+    overflow-x:hidden;
+  }
+  ::selection{background:var(--yellow);color:var(--ink)}
+  :focus-visible{outline:3px solid var(--signal-deep);outline-offset:2px}
+  .menubar :focus-visible,.panel-head :focus-visible,.arbiter :focus-visible{outline-color:var(--yellow)}
+  a{color:var(--signal-deep)}
+  button,input{touch-action:manipulation}
+  .container{max-width:1280px;margin:0 auto;padding:0 32px}
+  .mono{font-family:var(--mono);font-size:.8125rem;letter-spacing:.02em}
+  .skip{position:absolute;left:16px;top:12px;transform:translateY(-76px);z-index:100;background:var(--ink);color:var(--bone);
+    font-weight:600;padding:12px 18px;border-radius:6px;transition:transform .18s var(--ease-std)}
+  .skip:focus{transform:none}
+
+  /* ---------- menu bar: solid, full width, printed rule ---------- */
+  .menubar{
+    position:sticky;top:0;z-index:50;background:var(--bone);color:var(--ink);
+    border-bottom:2px solid var(--ink);
+    transition:background-color .25s var(--ease-std),color .25s var(--ease-std);
+  }
+  .menubar.scrolled{background:var(--ink);color:var(--bone)}
+  .menubar-inner{max-width:1280px;margin:0 auto;padding:0 32px;height:64px;
+    display:flex;align-items:center;gap:28px}
+  .brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;
+    font-family:var(--display);font-weight:700;font-size:1.375rem;letter-spacing:-.01em;min-height:44px}
+  .brand-mark{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:6px;
+    background:var(--ink);color:var(--bone);font-size:.9375rem;font-weight:800;letter-spacing:.02em;
+    transition:background-color .25s var(--ease-std),color .25s var(--ease-std)}
+  .menubar.scrolled .brand-mark{background:var(--bone);color:var(--ink)}
+  .nav-links{display:flex;gap:4px;margin-left:auto}
+  .nav-links a.active{border-bottom-color:var(--signal)}
+  .mobile-menu a.active{box-shadow:inset 5px 0 0 var(--signal)}
+  .nav-links a{color:inherit;text-decoration:none;font-weight:500;font-size:.9375rem;
+    padding:10px 14px;min-height:44px;display:inline-flex;align-items:center;
+    border-bottom:3px solid transparent}
+  .nav-cta{margin-left:8px;background:var(--ink);color:var(--bone);text-decoration:none;
+    font-weight:600;font-size:.9375rem;padding:10px 20px;border-radius:6px;min-height:44px;
+    display:inline-flex;align-items:center;border:2px solid var(--ink);
+    transition:transform .18s var(--ease-std),opacity .18s var(--ease-std),background-color .15s var(--ease-std)}
+  .menubar.scrolled .nav-cta{background:var(--signal);border-color:var(--signal);color:var(--ink)}
+  .nav-cta:active{transform:scale(.98)}
+  .menu-button{display:none;margin-left:auto;width:44px;height:44px;border:2px solid currentColor;
+    border-radius:6px;background:transparent;color:inherit;cursor:pointer;
+    align-items:center;justify-content:center;flex-direction:column;gap:5px;padding:0}
+  .menu-button span{display:block;width:20px;height:2.5px;background:currentColor}
+  .menu-button:active{transform:scale(.98)}
+  .mobile-menu{display:none;border-top:2px solid var(--ink);background:var(--bone);color:var(--ink)}
+  .menubar.scrolled .mobile-menu{background:var(--ink);color:var(--bone);border-top-color:var(--bone)}
+  .mobile-menu.open{display:block}
+  .mobile-menu a{display:flex;align-items:center;min-height:52px;padding:0 32px;color:inherit;
+    text-decoration:none;font-weight:500;font-size:1rem;border-bottom:1px solid var(--rule)}
+  .menubar.scrolled .mobile-menu a{border-bottom-color:var(--muted)}
+  .mobile-menu a:last-child{border-bottom:none;font-weight:600}
+  @media (hover:hover) and (pointer:fine){
+    .nav-links a:hover{border-bottom-color:var(--signal)}
+    .nav-cta:hover{background:var(--signal);border-color:var(--signal);color:var(--ink)}
+    .menubar.scrolled .nav-cta:hover{background:var(--yellow);border-color:var(--yellow)}
+    .mobile-menu a:hover{background:var(--yellow);color:var(--ink)}
+  }
+  @media (max-width:767px){
+    .menubar-inner{height:56px;padding:0 20px}
+    .nav-links,.nav-cta{display:none}
+    .menu-button{display:inline-flex}
+    .container{padding:0 20px}
+  }
+
+  /* ---------- hero: catalogue metadata row + asymmetric grid ---------- */
+  .hero{padding:16px 0 72px}
+  .catalogue-meta{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-between;
+    border-top:2px solid var(--ink);border-bottom:1px solid var(--ink);
+    padding:10px 2px;font-family:var(--mono);font-size:.8125rem;letter-spacing:.06em}
+  .catalogue-meta b{font-weight:400;background:var(--yellow);padding:1px 6px}
+  .hero-grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:56px;
+    margin-top:22px;align-items:start}
+  @keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+  .rise{animation:rise .5s var(--ease-out) both;animation-delay:var(--d,0s)}
+  h1{font-family:var(--display);font-weight:800;letter-spacing:-.02em;line-height:.98;
+    font-size:clamp(2.75rem,6vw,5rem);margin:0;text-wrap:balance}
+  h1 .hl{background:var(--yellow);padding:0 .08em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+  .lede{font-size:1.125rem;line-height:1.55;max-width:54ch;margin:26px 0 0}
+  .lede strong{font-weight:600}
+  .hero-cta{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:center;margin-top:34px}
+  .btn-primary{background:var(--signal);color:var(--ink);border:2px solid var(--ink);
+    font-family:var(--body);font-weight:600;font-size:1rem;min-height:52px;padding:12px 28px;
+    border-radius:6px;cursor:pointer;box-shadow:5px 5px 0 var(--ink);
+    transition:transform .18s var(--ease-std),opacity .18s var(--ease-std),background-color .15s var(--ease-std)}
+  .btn-primary:active:not(:disabled){transform:scale(.98);box-shadow:2px 2px 0 var(--ink)}
+  .btn-primary:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+  .btn-link{color:var(--ink);font-weight:600;font-size:1rem;min-height:44px;
+    display:inline-flex;align-items:center;text-decoration:underline;
+    text-decoration-thickness:3px;text-decoration-color:var(--signal);text-underline-offset:5px}
+  .proof-ledger{display:flex;flex-wrap:wrap;gap:8px 0;margin-top:38px;border-top:2px solid var(--ink);
+    font-family:var(--mono);font-size:.8125rem}
+  .proof-ledger span{padding:10px 18px 0 0;margin-right:18px}
+  .proof-ledger span+span{border-left:1px solid var(--ink);padding-left:18px}
+
+  /* ---------- lot panel (hero right, interactive) ---------- */
+  .lot-panel{background:var(--paper);border:2px solid var(--ink);border-radius:6px;
+    box-shadow:8px 8px 0 var(--ink);overflow:hidden}
+  .panel-head{background:var(--ink);color:var(--bone);display:flex;align-items:center;
+    justify-content:space-between;gap:14px;padding:12px 20px;
+    font-family:var(--mono);font-size:.8125rem;letter-spacing:.06em}
+  .panel-head .status-chip{background:var(--signal);color:var(--ink);font-weight:400;
+    padding:2px 10px;border-radius:6px;white-space:nowrap}
+  .lottie-wrap{padding:10px 20px 2px;background:var(--bone);border-bottom:1px solid var(--ink)}
+  .lottie-box{position:relative;display:block;width:100%;max-width:300px;margin:0 auto;aspect-ratio:480/300;cursor:pointer;background:none;border:none;padding:0;font:inherit}
+  .lottie-box svg{display:block;width:100%;height:100%}
+  .lottie-fallback{position:absolute;inset:0;display:grid;place-items:center}
+  .lottie-fallback[hidden]{display:none}
+  .lottie-caption{text-align:center;color:var(--muted);font-size:.875rem;padding:0 0 10px;margin:0}
+  .lot-rows{list-style:none;margin:0;padding:0}
+  .lot-rows li{display:flex;align-items:baseline;gap:14px;padding:6px 20px;border-bottom:1px solid var(--rule)}
+  .lot-rows .lot-no{font-family:var(--mono);font-size:.8125rem;background:var(--ink);color:var(--bone);
+    padding:1px 8px;border-radius:6px;white-space:nowrap}
+  .lot-rows .lot-name{font-weight:600}
+  .lot-rows .lot-state{margin-left:auto;font-family:var(--mono);font-size:.875rem;
+    font-variant-numeric:tabular-nums;white-space:nowrap}
+  .lot-rows li.winner-row{background:var(--green);color:var(--bone)}
+  .lot-rows li.winner-row .lot-no{background:var(--bone);color:var(--green)}
+  .hero-ceiling{padding:10px 20px 14px}
+  .hero-ceiling label{font-size:.9375rem;font-weight:500;display:flex;justify-content:space-between;gap:14px}
+  .hero-ceiling output{font-family:var(--mono);font-size:1rem;font-variant-numeric:tabular-nums}
+  .hero-ceiling input[type="range"]{width:100%;height:44px;accent-color:var(--signal);cursor:pointer;margin:2px 0 0}
+  .hero-ceiling input[type="range"]:disabled{opacity:.55;cursor:not-allowed}
+  .hero-ceiling p{margin:2px 0 0;color:var(--muted);font-size:.875rem}
+  @media (max-width:960px){
+    .hero-grid{grid-template-columns:1fr;gap:40px}
+    .lot-panel{max-width:560px}
+  }
+
+  /* ---------- sections ---------- */
+  section.block{padding:72px 0;border-top:2px solid var(--ink)}
+  .section-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px 28px;margin-bottom:14px}
+  h2{font-family:var(--display);font-weight:700;letter-spacing:-.015em;line-height:1.05;
+    font-size:clamp(2rem,4vw,3.25rem);margin:0;text-wrap:balance}
+  h2 .hl{background:var(--yellow);padding:0 .08em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+  .section-tag{font-family:var(--body);font-weight:600;font-size:.8125rem;letter-spacing:.04em;
+    border:1.5px solid var(--ink);border-radius:6px;padding:3px 10px;white-space:nowrap}
+  .section-lede{font-size:1.125rem;line-height:1.55;max-width:54ch;margin:0 0 40px}
+
+  /* demo grid */
+  .demo-grid{display:grid;grid-template-columns:430px minmax(0,1fr);gap:40px;align-items:start}
+  @media (max-width:1020px){.demo-grid{grid-template-columns:1fr}}
+  .sheet{background:var(--paper);border:2px solid var(--ink);border-radius:6px;
+    box-shadow:8px 8px 0 var(--ink);padding:28px}
+  .sheet-head{display:flex;justify-content:space-between;align-items:baseline;gap:14px;
+    border-bottom:2px solid var(--ink);padding-bottom:14px}
+  .sheet-head h3{font-family:var(--display);font-weight:700;font-size:1.625rem;
+    letter-spacing:-.01em;margin:0;line-height:1.1}
+  .sheet-head .form-no{font-family:var(--mono);font-size:.8125rem;background:var(--yellow);padding:2px 8px}
+  .sub{color:var(--muted);margin:14px 0 0}
+  .steps{display:flex;flex-wrap:wrap;gap:6px 16px;margin:22px 0 4px;padding:0;list-style:none;
+    font-family:var(--mono);font-size:.8125rem}
+  .steps li{padding:4px 0;border-bottom:3px solid var(--rule);color:var(--muted)}
+  .steps li.on{color:var(--ink);border-bottom-color:var(--signal)}
+  .steps li.done{color:var(--green);border-bottom-color:var(--green)}
+  .steps li.done::after{content:" ✓"}
+  .spec{margin:14px 0 0;padding:0;list-style:none}
+  .spec li{display:flex;justify-content:space-between;gap:18px;padding:10px 0;border-bottom:1px solid var(--rule)}
+  .spec li:last-child{border-bottom:none}
+  .spec .k{font-family:var(--mono);font-size:.8125rem;color:var(--muted);padding-top:3px;white-space:nowrap}
+  .spec .v{font-weight:600;text-align:right}
+
+  .ceiling-box{border:2px solid var(--ink);border-radius:6px;padding:20px;margin-top:24px;background:var(--bone)}
+  .ceiling-box label{font-size:.9375rem;font-weight:500;display:block}
+  .ceiling-value{font-family:var(--mono);font-size:2.25rem;font-variant-numeric:tabular-nums;
+    line-height:1.15;margin-top:4px}
+  .ceiling-value .cents{font-size:1rem;color:var(--muted)}
+  .ceiling-row{display:flex;align-items:center;gap:14px;margin-top:8px}
+  .ceiling-row input[type="range"]{flex:1;min-width:0;height:44px;cursor:pointer;accent-color:var(--signal)}
+  .ceiling-row input[type="number"]{width:122px;min-height:44px;padding:9px 10px;border-radius:6px;
+    font-family:var(--mono);font-size:1rem;color:var(--ink);background:var(--paper);border:2px solid var(--ink)}
+  .ceiling-row input:disabled{opacity:.55;cursor:not-allowed}
+  .range-ends{display:flex;justify-content:space-between;font-family:var(--mono);
+    color:var(--muted);font-size:.8125rem}
+  .privacy{color:var(--muted);font-size:.9375rem;margin:14px 0 0}
+  .privacy strong{color:var(--ink);font-weight:600}
+  .blackbar{display:inline-block;background:var(--ink);color:var(--ink);border-radius:2px;
+    padding:0 .55em;user-select:none;line-height:1.35}
+  .lock-note{display:none;font-family:var(--mono);font-size:.8125rem;margin-top:12px;
+    background:var(--yellow);padding:6px 10px;border-radius:6px}
+  .ceiling-box.locked .lock-note{display:block}
+  .ceiling-box.locked{border-style:dashed}
+
+  .actions{display:flex;flex-wrap:wrap;gap:14px;margin-top:26px}
+  .btn{background:var(--paper);color:var(--ink);border:2px solid var(--ink);
+    font-family:var(--body);font-weight:600;font-size:1rem;min-height:52px;padding:12px 24px;
+    border-radius:6px;cursor:pointer;box-shadow:5px 5px 0 var(--ink);
+    transition:transform .18s var(--ease-std),opacity .18s var(--ease-std),background-color .15s var(--ease-std)}
+  .btn:active:not(:disabled){transform:scale(.98);box-shadow:2px 2px 0 var(--ink)}
+  .btn:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+  .btn-quiet{box-shadow:none;border-color:var(--muted);color:var(--muted);font-weight:500}
+  @media (hover:hover) and (pointer:fine){
+    .btn-primary:hover:not(:disabled){background:var(--yellow)}
+    .btn:hover:not(:disabled){background:var(--yellow)}
+    .btn-link:hover{color:var(--signal-deep)}
+  }
+  .hint{margin:18px 0 0;font-weight:500}
+  .hint::before{content:"→ ";color:var(--signal-deep);font-weight:600}
+
+  .arbiter{margin-top:28px;border-radius:6px;padding:22px;background:var(--ink);color:var(--bone);
+    border:2px solid var(--ink);position:relative;overflow:hidden}
+  .arbiter .label{font-family:var(--mono);font-size:.8125rem;letter-spacing:.06em;color:var(--yellow)}
+  .arbiter .status{font-family:var(--display);font-weight:700;font-size:1.625rem;
+    letter-spacing:-.01em;margin-top:8px;line-height:1.15}
+  .arbiter .detail{color:var(--rule);margin-top:8px;font-size:.9375rem}
+  .arbiter.win{box-shadow:inset 0 0 0 2px var(--bone),8px 8px 0 var(--green)}
+  .arbiter.win .status{color:var(--yellow)}
+  .arbiter.nodeal{box-shadow:inset 0 0 0 2px var(--bone),8px 8px 0 var(--signal)}
+  .arbiter.nodeal .status{color:var(--signal);font-size:2.375rem;font-weight:800;letter-spacing:.01em}
+  .verdict-stamp{position:absolute;right:16px;top:16px;font-family:var(--mono);font-size:.75rem;
+    letter-spacing:.14em;border:2.5px solid var(--yellow);color:var(--yellow);border-radius:6px;
+    padding:4px 10px;transform:rotate(5deg);opacity:0}
+  .arbiter.win .verdict-stamp,.arbiter.nodeal .verdict-stamp{opacity:1;animation:slam .45s var(--ease-out) both}
+  .arbiter.nodeal .verdict-stamp{border-color:var(--signal);color:var(--signal)}
+  @keyframes slam{0%{opacity:0;transform:rotate(14deg) scale(2.2)}60%{opacity:1}
+    100%{opacity:1;transform:rotate(5deg) scale(1)}}
+
+  /* sealed quote lots */
+  .quotes-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 18px}
+  .quotes-head h3{font-family:var(--display);font-weight:700;font-size:2rem;letter-spacing:-.01em;margin:0}
+  .fictional{font-family:var(--mono);font-size:.8125rem;background:var(--signal);color:var(--ink);
+    padding:3px 10px;border-radius:6px}
+  .demo-note{margin:16px 0 0;border-left:5px solid var(--signal);padding-left:16px;max-width:62ch}
+  .demo-note b{font-weight:600}
+  .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:28px}
+  @media (max-width:820px){.cards{grid-template-columns:1fr}}
+  .card{background:var(--paper);border:2px solid var(--ink);border-radius:6px;overflow:hidden;
+    position:relative;transition:transform .25s var(--ease-out),opacity .25s var(--ease-out)}
+  .card.live{box-shadow:6px 6px 0 var(--ink)}
+  .card.winner{box-shadow:8px 8px 0 var(--green);transform:translateY(-6px)}
+  .card.loser{color:var(--muted)}
+  .card-head{display:flex;justify-content:space-between;gap:10px;padding:10px 18px;
+    background:var(--ink);color:var(--bone);font-family:var(--mono);font-size:.8125rem;letter-spacing:.05em}
+  .card.winner .card-head{background:var(--green)}
+  .card.loser .card-head{background:var(--muted)}
+  .card-body{padding:20px 18px 72px}
+  .seller{font-family:var(--display);font-weight:700;font-size:1.375rem;letter-spacing:-.01em;line-height:1.15}
+  .seller-tag{color:var(--muted);font-size:.875rem;margin-top:2px}
+  .price{font-family:var(--mono);font-size:1.875rem;white-space:nowrap;margin:20px 0 2px;
+    font-variant-numeric:tabular-nums;line-height:1.15}
+  .price .was{display:block;font-size:1rem;color:var(--muted);text-decoration:line-through;
+    text-decoration-color:var(--signal);text-decoration-thickness:2.5px}
+  .price.sealed-price{font-family:var(--display);font-weight:700;font-size:1.375rem;color:var(--muted)}
+  .price .redact{display:inline-block;background:var(--ink);color:var(--ink);border-radius:2px;
+    padding:0 .4em;user-select:none;font-family:var(--mono);font-size:1.25rem;vertical-align:middle}
+  .per{color:var(--muted);font-size:.9375rem}
+  .delta{color:var(--green);font-weight:600;font-family:var(--mono)}
+  .terms{margin:18px 0 0;padding:14px 0 0;list-style:none;border-top:1px solid var(--rule)}
+  .terms li{padding:3px 0}
+  .terms li::before{content:"— ";color:var(--signal-deep);font-weight:600}
+  .state-chip{display:inline-block;margin-top:18px;font-family:var(--mono);font-size:.8125rem;
+    padding:5px 12px;border-radius:6px;border:2px solid var(--ink)}
+  .state-chip.win{background:var(--green);border-color:var(--green);color:var(--bone)}
+  .state-chip.out{border-color:var(--muted);color:var(--muted)}
+  .state-chip.sealed{background:var(--yellow)}
+  .card .stamp{position:absolute;right:14px;bottom:16px;z-index:2;pointer-events:none;
+    font-family:var(--mono);font-size:.8125rem;letter-spacing:.2em;color:var(--signal-deep);
+    border:2.5px solid var(--signal-deep);border-radius:6px;padding:5px 10px 5px 13px;
+    background:var(--paper);transform:rotate(-10deg);opacity:0}
+  .card.live .stamp{animation:slam-card .45s var(--ease-out) both;animation-delay:var(--slam-d,0s)}
+  .card.winner .stamp{color:var(--green);border-color:var(--green)}
+  @keyframes slam-card{0%{opacity:0;transform:rotate(-22deg) scale(2.4)}55%{opacity:1}
+    100%{opacity:1;transform:rotate(-10deg) scale(1)}}
+  .quotes-foot{color:var(--muted);margin:24px 0 0;max-width:62ch}
+
+  /* how it works: catalogue table */
+  .how-table{border-top:2px solid var(--ink)}
+  .how-row{display:grid;grid-template-columns:120px minmax(0,1fr) minmax(0,1.4fr) auto;
+    gap:24px;align-items:baseline;padding:24px 4px;border-bottom:1px solid var(--ink)}
+  .how-row .no{font-family:var(--display);font-weight:800;font-size:3rem;line-height:1;color:var(--signal-deep)}
+  .how-row h3{font-family:var(--display);font-weight:700;font-size:1.5rem;margin:0;letter-spacing:-.01em}
+  .how-row p{margin:0;color:var(--muted);max-width:52ch}
+  .how-row .tag{font-family:var(--mono);font-size:.8125rem;white-space:nowrap}
+  @media (max-width:820px){
+    .how-row{grid-template-columns:64px minmax(0,1fr);gap:8px 18px}
+    .how-row .no{font-size:2.25rem;grid-row:span 2}
+    .how-row p,.how-row .tag{grid-column:2}
+  }
+
+  /* stack ledger */
+  .stack{border-top:2px solid var(--ink)}
+  .stack-row{display:grid;grid-template-columns:110px minmax(0,1fr) minmax(0,1.8fr) auto;
+    gap:24px;align-items:baseline;padding:18px 4px;border-bottom:1px solid var(--ink)}
+  .stack-row .when{font-family:var(--mono);font-size:.8125rem;letter-spacing:.06em}
+  .stack-row .name{font-family:var(--display);font-weight:700;font-size:1.375rem}
+  .stack-row .what{color:var(--muted)}
+  .stack-row .tag{font-family:var(--mono);font-size:.8125rem;white-space:nowrap}
+  .stack-row.here{background:var(--yellow);padding-left:16px;padding-right:16px}
+  .stack-row.here .what{color:var(--ink)}
+  .stack-note{color:var(--muted);margin:16px 0 0;max-width:68ch}
+  @media (max-width:820px){
+    .stack-row{grid-template-columns:76px minmax(0,1fr);gap:6px 16px}
+    .stack-row .what,.stack-row .tag{grid-column:2}
+  }
+
+  /* what each side sees */
+  .sees{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}
+  @media (max-width:860px){.sees{grid-template-columns:1fr}}
+  .sees .sheet{box-shadow:6px 6px 0 var(--ink)}
+  .sees .who{font-family:var(--mono);font-size:.8125rem;background:var(--yellow);
+    padding:2px 8px;display:inline-block;margin-bottom:10px}
+  .sees h3{font-family:var(--display);font-weight:700;font-size:1.625rem;margin:0}
+  .sees ul{margin:16px 0 0;padding:0;list-style:none}
+  .sees li{padding:10px 0;border-bottom:1px solid var(--rule);color:var(--muted)}
+  .sees li:last-child{border-bottom:none}
+  .sees li strong{color:var(--ink);font-weight:600}
+  .sees li .tick{color:var(--green);font-weight:600;margin-right:8px}
+  .sees li.redacted{color:var(--ink)}
+  .sees li .why{display:block;font-size:.9375rem;color:var(--muted);margin-top:3px}
+  .payload{margin-top:32px;background:var(--ink);color:var(--bone);border:2px solid var(--ink);
+    border-radius:6px;padding:24px;box-shadow:8px 8px 0 var(--signal);overflow-x:auto}
+  .payload .cap{font-family:var(--mono);font-size:.8125rem;letter-spacing:.06em;
+    color:var(--yellow);display:block;margin-bottom:14px}
+  pre{margin:0;font-family:var(--mono);font-size:.875rem;line-height:1.65;white-space:pre-wrap;word-break:break-word}
+  .payload .ceil-line{margin:16px 0 0;font-family:var(--mono);font-size:.875rem}
+  .payload .blackbar{background:var(--bone);color:var(--bone)}
+  .payload .not-sent{color:var(--yellow)}
+
+  /* consent + receipt */
+  .consent{display:flex;gap:16px;align-items:flex-start;margin-top:24px;border:2px solid var(--ink);
+    border-radius:6px;padding:20px;background:var(--bone)}
+  .consent input[type="checkbox"]{width:26px;height:26px;flex:none;margin-top:2px;
+    accent-color:var(--green);cursor:pointer}
+  .consent input[type="checkbox"]:disabled{cursor:not-allowed;opacity:.4}
+  .consent:has(input:disabled){border-style:dashed}
+  .consent:has(input:disabled) label{color:var(--muted)}
+  .consent label{cursor:pointer;font-weight:600}
+  .consent .small{display:block;color:var(--muted);font-size:.9375rem;font-weight:400;margin-top:4px}
+  .receipt{margin-top:28px;border:2px dashed var(--ink);border-radius:6px;padding:24px;background:var(--bone)}
+  .receipt[hidden]{display:none}
+  .receipt h3{font-family:var(--display);font-weight:700;font-size:1.5rem;margin:0}
+  .receipt .receipt-tag{font-family:var(--mono);font-size:.8125rem;background:var(--green);
+    color:var(--bone);padding:2px 8px;display:inline-block;margin-bottom:10px}
+  .receipt p{margin:12px 0;color:var(--muted)}
+  .receipt p strong{color:var(--ink);font-weight:600}
+  .hash{font-family:var(--mono);font-size:.8125rem;word-break:break-all;color:var(--ink);
+    background:var(--paper);border:1.5px solid var(--ink);border-radius:6px;
+    padding:10px 12px;display:block;margin-top:6px}
+  .receipt .payload{box-shadow:6px 6px 0 var(--green)}
+
+  /* footer catalogue */
+  footer{border-top:2px solid var(--ink);padding:44px 0 56px}
+  .footer-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:36px}
+  @media (max-width:820px){.footer-grid{grid-template-columns:1fr}}
+  .footer-brand{font-family:var(--display);font-weight:800;font-size:1.75rem;letter-spacing:-.01em}
+  footer p{color:var(--muted);margin:10px 0 0;max-width:44ch}
+  footer h3{font-family:var(--mono);font-size:.8125rem;font-weight:400;letter-spacing:.06em;margin:6px 0 14px}
+  footer ul{list-style:none;margin:0;padding:0}
+  footer li{margin:8px 0}
+  footer li a{color:var(--ink);font-weight:500;text-decoration:underline;
+    text-decoration-thickness:2.5px;text-decoration-color:var(--signal);text-underline-offset:4px;
+    display:inline-flex;align-items:center;min-height:44px}
+  .footer-legal{margin-top:40px;border-top:1px solid var(--ink);padding-top:18px;
+    display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-between;
+    font-family:var(--mono);font-size:.8125rem;color:var(--muted)}
+
+
+  .menu-button span{transition:transform .2s var(--ease-std),opacity .2s var(--ease-std)}
+  .menu-button[aria-expanded="true"] span:nth-child(1){transform:translateY(7.5px) rotate(45deg)}
+  .menu-button[aria-expanded="true"] span:nth-child(2){opacity:0}
+  .menu-button[aria-expanded="true"] span:nth-child(3){transform:translateY(-7.5px) rotate(-45deg)}
+  .mobile-menu.open{animation:menu-in .22s var(--ease-out) both}
+  @keyframes menu-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+  .lot-rows li{transition:opacity .2s var(--ease-std)}
+  .panel-head .status-chip{transition:opacity .2s var(--ease-std)}
+  .arbiter.nodeal{animation:nodeal-in .45s var(--ease-out) both}
+  @keyframes nodeal-in{
+    0%{opacity:0;transform:translateY(10px)}
+    55%{opacity:1;transform:translateX(-5px)}
+    72%{transform:translateX(4px)}
+    86%{transform:translateX(-2px)}
+    100%{opacity:1;transform:none}}
+  .arbiter.win{animation:win-in .45s var(--ease-out) both}
+  @keyframes win-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  .will-reveal{opacity:0;transform:translateY(22px);
+    transition:opacity .55s var(--ease-out),transform .55s var(--ease-out)}
+  .will-reveal.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){
+    .will-reveal{opacity:1;transform:none}
+  }
+  @media (prefers-contrast:more){
+    :root{--muted:#403A2C;--rule:#8A8171}
+  }
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    *,*::before,*::after{animation:none !important;transition:none !important}
+    .rise{opacity:1;transform:none}
+    .card .stamp{opacity:1}
+    .arbiter.win .verdict-stamp,.arbiter.nodeal .verdict-stamp{opacity:1}
+    .card.winner{transform:none}
+  }
+  @media (max-width:520px){
+    .hero{padding-top:16px}
+    .hide-sm{display:none}
+    .catalogue-meta{flex-wrap:nowrap;font-size:.75rem;gap:8px}
+    .catalogue-meta span:nth-child(2){display:none}
+    .panel-head{font-size:.75rem;flex-wrap:nowrap}
+    .proof-ledger{gap:8px}
+    .proof-ledger span{border:1.5px solid var(--ink);border-radius:6px;
+      padding:5px 10px;margin:0}
+    .proof-ledger span+span{border-left:1.5px solid var(--ink);padding-left:10px}
+    .catalogue-meta{gap:6px 16px}
+    .sheet{padding:22px 18px}
+    .ceiling-value{font-size:1.875rem}
+    .price{font-size:1.625rem}
+    .arbiter.nodeal .status{font-size:1.875rem}
+    .proof-ledger span{margin-right:12px;padding-right:12px}
+    .proof-ledger span+span{padding-left:12px}
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#demo">Skip to the live demo</a>
+
+<header class="menubar" id="menubar">
+  <div class="menubar-inner">
+    <a class="brand" href="#top" aria-label="SealedQuote home">
+      <span class="brand-mark" aria-hidden="true">SQ</span>SealedQuote
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#demo">Demo</a>
+      <a href="#how">How it works</a>
+      <a href="#stack">Stack</a>
+      <a href="../docs/DESIGN.md">Docs</a>
+    </nav>
+    <a class="nav-cta" href="https://github.com/Mrgon134/sealedquote">GitHub</a>
+    <button type="button" class="menu-button" id="menu-button" aria-expanded="false"
+      aria-controls="mobile-menu" aria-label="Open menu">
+      <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+    </button>
+  </div>
+  <nav class="mobile-menu" id="mobile-menu" aria-label="Mobile">
+    <a href="#demo">Demo</a>
+    <a href="#how">How it works</a>
+    <a href="#stack">Stack</a>
+    <a href="../docs/DESIGN.md">Docs</a>
+    <a href="https://github.com/Mrgon134/sealedquote">GitHub</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="container">
+      <div class="catalogue-meta rise" style="--d:0s">
+        <span>LOT <b>SQ-001</b></span>
+        <span>SEALED-BID NEGOTIATION</span>
+        <span>RECEIPT VERIFIABLE</span>
+      </div>
+      <div class="hero-grid">
+        <div>
+          <h1 class="rise" style="--d:.07s">Quotes arrive sealed. Winners leave with <span class="hl">proof.</span></h1>
+          <p class="lede rise" style="--d:.14s">A buyer agent sends one RFQ to many sellers, <strong>sealed quotes</strong> back,
+            <strong>exactly one</strong> negotiation round, floors and ceiling private, then an arbiter,
+            a human consent, and only then checkout.</p>
+          <div class="rise" style="--d:.21s">
+            <div class="hero-cta">
+              <button type="button" class="btn-primary" id="hero-run">See the demo</button>
+              <a class="btn-link" href="../docs/DESIGN.md">Read the docs</a>
+            </div>
+            <div class="proof-ledger" aria-label="Project facts">
+              <span>MIT LICENSE</span><span>ZERO RUNTIME DEPS</span><span>MCP + CLI</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="lot-panel rise" style="--d:.14s">
+          <div class="panel-head">
+            <span>LOT SQ-001<span class="hide-sm"> — LIVE ENVELOPE</span></span>
+            <span class="status-chip" id="panel-status">SEALED</span>
+          </div>
+          <div class="lottie-wrap">
+            <button type="button" class="lottie-box" id="lottie-box" aria-label="Replay seal animation">
+              <div class="lottie-fallback" id="lottie-fallback">
+                <svg viewBox="0 0 480 360" role="img" aria-label="Sealed envelope">
+                  <ellipse cx="240" cy="318" rx="160" ry="15" fill="#D8CFB4"/>
+                  <rect x="90" y="150" width="300" height="150" rx="6" fill="#FBF9F2" stroke="#16130E" stroke-width="3"/>
+                  <polygon points="90,150 390,150 240,242" fill="#EFE3C8" stroke="#16130E" stroke-width="3"/>
+                  <circle cx="342" cy="196" r="22" fill="none" stroke="#E4572E" stroke-width="3"/>
+                  <rect x="110" y="264" width="150" height="8" rx="4" fill="#16130E"/>
+                  <rect x="110" y="282" width="100" height="7" rx="3" fill="#8A8171"/>
+                  <circle cx="240" cy="238" r="34" fill="#E4572E" stroke="#16130E" stroke-width="3"/>
+                  <circle cx="240" cy="238" r="25" fill="none" stroke="#F2EFE6" stroke-width="2.5"/>
+                  <polyline points="225,239 236,250 257,227" fill="none" stroke="#F2EFE6" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+            </button>
+            <p class="lottie-caption">The letter goes in. The seal goes on. Nobody peeks.</p>
+          </div>
+          <ul class="lot-rows" id="lot-rows">
+            <li data-lot="northwind"><span class="lot-no">LOT 01</span><span class="lot-name">Northwind Cloud</span><span class="lot-state">sealed</span></li>
+            <li data-lot="acme"><span class="lot-no">LOT 02</span><span class="lot-name">Acme Systems</span><span class="lot-state">sealed</span></li>
+            <li data-lot="globex"><span class="lot-no">LOT 03</span><span class="lot-name">Globex IT</span><span class="lot-state">sealed</span></li>
+          </ul>
+          <div class="hero-ceiling">
+            <label for="ceiling-hero">Your private ceiling
+              <output id="ceiling-hero-display" for="ceiling-hero">$17,500</output>
+            </label>
+            <input type="range" id="ceiling-hero" min="14000" max="20000" step="50" value="17500"
+              aria-describedby="ceiling-hero-note">
+            <p id="ceiling-hero-note">Buyer only. Sellers never see this number. It locks when negotiation runs.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="demo">
+    <div class="container">
+      <div class="section-head" data-reveal>
+        <h2>One RFQ. Three envelopes. <span class="hl">One round.</span></h2>
+        <span class="section-tag">LIVE DEMO</span>
+      </div>
+      <p class="section-lede">Set your private ceiling, collect three sealed quotes, run the single
+        bounded negotiation round, and let the arbiter decide. Runs in your browser; nothing is sent anywhere.</p>
+
+      <div class="demo-grid">
+        <section class="sheet" aria-labelledby="rfq-h">
+          <div class="sheet-head">
+            <h3 id="rfq-h">Buyer agent RFQ</h3>
+            <span class="form-no">FORM SQ-1</span>
+          </div>
+          <p class="sub">One request for quote, sent to three sellers at once. Each seller replies with a sealed quote — rivals never see it.</p>
+
+          <ol class="steps" id="steps" aria-label="Demo progress">
+            <li data-step="1" class="on">1 · RFQ</li>
+            <li data-step="2">2 · Sealed quotes</li>
+            <li data-step="3">3 · Negotiation</li>
+            <li data-step="4">4 · Arbiter</li>
+            <li data-step="5">5 · Consent</li>
+          </ol>
+
+          <ul class="spec">
+            <li><span class="k">ITEM</span><span class="v">50 SaaS seats + onboarding</span></li>
+            <li><span class="k">CONTRACT</span><span class="v">12 months, USD</span></li>
+            <li><span class="k">START</span><span class="v">Within 30 days</span></li>
+            <li><span class="k">TERMS REQUESTED</span><span class="v">Net-30 preferred</span></li>
+            <li><span class="k">SELLERS INVITED</span><span class="v">3 (fictional, see lots)</span></li>
+          </ul>
+
+          <div class="ceiling-box" id="ceiling-box">
+            <label for="ceiling">Your private ceiling — buyer only</label>
+            <div class="ceiling-value" aria-hidden="true"><span id="ceiling-display">$17,500</span><span class="cents"> .00 USD</span></div>
+            <div class="ceiling-row">
+              <input type="range" id="ceiling" min="14000" max="20000" step="50" value="17500"
+                     aria-describedby="ceiling-note">
+              <input type="number" id="ceiling-num" min="14000" max="20000" step="50" value="17500"
+                     aria-label="Your private ceiling in US dollars">
+            </div>
+            <div class="range-ends" aria-hidden="true"><span>$14,000</span><span>$20,000</span></div>
+            <p class="lock-note" id="lock-note">CEILING LOCKED — arbitration is one-shot</p>
+            <p class="privacy" id="ceiling-note">
+              To every seller this number reads <span class="blackbar" role="img" aria-label="redacted">████████</span> — it is
+              <strong>yours alone</strong>, never included in the RFQ payload and never shown to sellers; the
+              arbiter only uses it to accept or reject the winning quote. Set it <strong>before</strong> the
+              negotiation round: arbitration is one-shot, so the ceiling locks once negotiation runs and only a
+              demo reset unlocks it. To see a <strong>no-deal</strong>, set it low first, then negotiate.
+            </p>
+          </div>
+
+          <div class="actions">
+            <button type="button" class="btn-primary" id="run-rfq">Run RFQ</button>
+            <button type="button" class="btn" id="run-neg" disabled>Run 1 negotiation round</button>
+            <button type="button" class="btn btn-quiet" id="reset">Reset demo</button>
+          </div>
+          <p class="hint" id="action-hint" aria-live="polite">Step 1: run the RFQ to collect three sealed quotes.</p>
+
+        </section>
+
+        <section aria-labelledby="quotes-h">
+          <div class="quotes-head">
+            <h3 id="quotes-h">Sealed quotes</h3>
+            <span class="fictional">FICTIONAL SELLERS · FICTIONAL PRICES</span>
+          </div>
+          <p class="sub">Totals for 50 seats + onboarding, 12 months. Amounts are integer cents (USD) under the hood.</p>
+          <p class="demo-note"><b>Honest demo note:</b> this page runs entirely client-side, so nothing in its source is cryptographically secret. Demo counters are pre-committed seller prices; in production floors never leave the seller server. This demo ships no floor values at all.</p>
+          <div class="cards" id="cards">
+            <article class="card"><div class="card-head"><span>LOT 01</span><span>ENVELOPE</span></div>
+              <div class="card-body"><div class="seller">Northwind Cloud</div><div class="seller-tag">fictional demo seller</div>
+              <div class="price sealed-price">Sealed</div><div class="per">Awaiting RFQ</div>
+              <span class="state-chip sealed">Pre-committed counter</span></div></article>
+            <article class="card"><div class="card-head"><span>LOT 02</span><span>ENVELOPE</span></div>
+              <div class="card-body"><div class="seller">Acme Systems</div><div class="seller-tag">fictional demo seller</div>
+              <div class="price sealed-price">Sealed</div><div class="per">Awaiting RFQ</div>
+              <span class="state-chip sealed">Pre-committed counter</span></div></article>
+            <article class="card"><div class="card-head"><span>LOT 03</span><span>ENVELOPE</span></div>
+              <div class="card-body"><div class="seller">Globex IT</div><div class="seller-tag">fictional demo seller</div>
+              <div class="price sealed-price">Sealed</div><div class="per">Awaiting RFQ</div>
+              <span class="state-chip sealed">Pre-committed counter</span></div></article>
+          </div>
+          <noscript><p class="demo-note"><b>JavaScript is off:</b> the catalogue above stays readable, but the live negotiation needs JavaScript to run.</p></noscript>
+          <p class="quotes-foot">Negotiation is bounded to exactly one round: each seller reveals one pre-committed counter price, without the buyer's ceiling or any rival price being disclosed.</p>
+          <div class="arbiter" style="margin-top:28px" id="arbiter-box">
+            <span class="verdict-stamp" id="verdict-stamp" aria-hidden="true">ARBITER</span>
+            <div class="label">ARBITER</div>
+            <div class="status" id="arbiter-status" aria-live="polite">Awaiting RFQ</div>
+            <div class="detail" id="arbiter-detail">The arbiter picks the cheapest final quote at or under the buyer's terms — or declares no-deal. Ceiling not disclosed.</div>
+          </div>
+
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="how">
+    <div class="container">
+      <div class="section-head" data-reveal>
+        <h2>How it works</h2>
+        <span class="section-tag">FIVE ENTRIES</span>
+      </div>
+      <p class="section-lede">The whole protocol fits in one catalogue table. No open-ended haggling,
+        no leaked limits, no checkout before consent.</p>
+      <div class="how-table">
+        <div class="how-row" data-reveal><span class="no">1</span><h3>Send one RFQ</h3>
+          <p>The buyer agent sends the same request for quote to many sellers at once. The payload carries the spec, never the ceiling.</p>
+          <span class="tag">BUYER → SELLERS</span></div>
+        <div class="how-row" data-reveal><span class="no">2</span><h3>Quotes arrive sealed</h3>
+          <p>Each seller replies with a sealed quote. Rivals never see each other's prices, and floors stay on the seller server.</p>
+          <span class="tag">SELLERS → BUYER</span></div>
+        <div class="how-row" data-reveal><span class="no">3</span><h3>Negotiate exactly once</h3>
+          <p>One bounded round: a generic “improve your best price” request, one pre-committed counter per seller. Then it stops.</p>
+          <span class="tag">1 ROUND, HARD STOP</span></div>
+        <div class="how-row" data-reveal><span class="no">4</span><h3>The arbiter decides</h3>
+          <p>The cheapest final quote at or under the buyer's private ceiling wins. If none qualifies, the verdict is no-deal.</p>
+          <span class="tag">WINNER OR NO-DEAL</span></div>
+        <div class="how-row" data-reveal><span class="no">5</span><h3>A human consents</h3>
+          <p>Consent is fail-closed. Only an explicit human approval produces the receipt and hands the agreed price to checkout.</p>
+          <span class="tag">RECEIPT + HANDOFF</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="stack">
+    <div class="container">
+      <div class="section-head" data-reveal>
+        <h2>Where it sits in the stack</h2>
+        <span class="section-tag">LEDGER</span>
+      </div>
+      <p class="section-lede">Agent commerce already standardizes checkout and payment.
+        The negotiation before checkout is the missing entry.</p>
+      <div class="stack" aria-label="Where SealedQuote sits in the agent commerce stack">
+        <div class="stack-row here" data-reveal><span class="when">BEFORE</span><span class="name">SealedQuote</span>
+          <span class="what">Sealed multi-seller quotes and one bounded negotiation round — before checkout exists.</span>
+          <span class="tag">← YOU ARE HERE</span></div>
+        <div class="stack-row" data-reveal><span class="when">AT</span><span class="name">ACP / UCP</span>
+          <span class="what">Catalog, cart and checkout for the price that was just agreed.</span>
+          <span class="tag">CHECKOUT</span></div>
+        <div class="stack-row" data-reveal><span class="when">AFTER</span><span class="name">AP2</span>
+          <span class="what">Payment authorization once a human has consented to the deal.</span>
+          <span class="tag">PAYMENT</span></div>
+        <div class="stack-row" data-reveal><span class="when">VIA</span><span class="name">MCP</span>
+          <span class="what">The tools your agent calls to run all of the above.</span>
+          <span class="tag">AGENT TOOLS</span></div>
+      </div>
+      <p class="stack-note">Positioning only — SealedQuote sits before checkout and does not claim compliance with ACP, UCP, or AP2. Checkout handoff is an adapter roadmap item.</p>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="sees-h">
+    <div class="container">
+      <div class="section-head" data-reveal>
+        <h2 id="sees-h">What each side sees — and what stays blacked out.</h2>
+        <span class="section-tag">BOUNDARIES</span>
+      </div>
+      <p class="section-lede">The whole point of a sealed quote: competition without leakage.
+        Read the black bars first — they are the product.</p>
+
+      <div class="sees">
+        <div class="sheet">
+          <span class="who">LEDGER A</span>
+          <h3>Buyer sees</h3>
+          <ul>
+            <li><span class="tick">✓</span>All three <strong>sealed quote totals</strong> and terms</li>
+            <li><span class="tick">✓</span>Each seller's <strong>one counter</strong> after negotiation</li>
+            <li><span class="tick">✓</span>The arbiter's <strong>winner or no-deal</strong> decision</li>
+            <li><span class="tick">✓</span>A <strong>receipt hash</strong> for the accepted quote</li>
+            <li class="redacted">Seller floor: <span class="blackbar" role="img" aria-label="redacted">████████████</span>
+              <span class="why">Never shown to the buyer. In production floors never leave the seller server; this demo contains no floor values.</span></li>
+          </ul>
+        </div>
+        <div class="sheet">
+          <span class="who">LEDGER B</span>
+          <h3>Each seller sees</h3>
+          <ul>
+            <li><span class="tick">✓</span>The <strong>RFQ spec</strong> (item, quantity, terms requested)</li>
+            <li><span class="tick">✓</span>Only <strong>their own</strong> quote and counter</li>
+            <li><span class="tick">✓</span>A generic <strong>“improve your best price”</strong> request</li>
+            <li><span class="tick">✓</span>Their own <strong>win / not-selected</strong> result</li>
+            <li class="redacted">Buyer ceiling: <span class="blackbar" role="img" aria-label="redacted">████████████</span>
+              <span class="why">Stays on the buyer side — never transmitted, never echoed in arbiter status.</span></li>
+            <li class="redacted">Rival quotes: <span class="blackbar" role="img" aria-label="redacted">████████████</span>
+              <span class="why">Sellers never learn each other's prices, so nobody can bid one cent under a rival.</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="payload">
+        <span class="cap">EXACTLY WHAT SELLERS RECEIVE — THE RFQ PAYLOAD</span>
+        <pre>{
+  "rfq_id": "SQ-RFQ-0042",
+  "item": "50 SaaS seats + onboarding",
+  "contract_months": 12,
+  "currency": "USD",
+  "terms_requested": "Net-30 preferred",
+  "response": "sealed quote"
+}</pre>
+        <p class="ceil-line">Your ceiling: <span class="blackbar" role="img" aria-label="redacted">████████</span>
+          <span class="not-sent">NOT in this payload — not sent to any seller.</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="handoff-h">
+    <div class="container">
+      <div class="section-head" data-reveal>
+        <h2 id="handoff-h">Agents negotiate. A human approves.</h2>
+        <span class="section-tag">FINAL GATE</span>
+      </div>
+      <p class="section-lede">Consent is fail-closed: no winner or no explicit consent means no handoff — the button stays disabled.</p>
+
+      <div class="sheet">
+        <div class="sheet-head">
+          <h3>Human consent &amp; checkout handoff</h3>
+          <span class="form-no">FORM SQ-2</span>
+        </div>
+        <div class="consent">
+          <input type="checkbox" id="consent" disabled>
+          <label for="consent">
+            I approve accepting the winning quote and handing off to checkout.
+            <span class="small" id="consent-note">Available once the arbiter has a winner at or under your ceiling.</span>
+          </label>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn-primary" id="handoff" disabled>Handoff to checkout</button>
+        </div>
+
+        <div class="receipt" id="receipt" hidden>
+          <span class="receipt-tag">RECEIPT · KEEP FOR YOUR LEDGER</span>
+          <h3>Receipt &amp; handoff payload</h3>
+          <p><strong>Accepted:</strong> <span id="receipt-summary"></span></p>
+          <p><strong>Receipt hash</strong> <span id="hash-kind"></span>:<span class="hash" id="receipt-hash"></span></p>
+          <p><strong>Expires:</strong> <span id="receipt-expiry"></span> (15 minutes after issue — an expired receipt cannot be handed off)</p>
+          <p><strong>Checkout URL (placeholder):</strong>
+            <a href="https://example.com/checkout/sealedquote-demo" target="_blank" rel="noopener noreferrer">https://example.com/checkout/sealedquote-demo</a>
+            — dummy placeholder, not a real checkout.
+          </p>
+          <div class="payload">
+            <span class="cap">WEBHOOK PAYLOAD — FORMED LOCALLY, NOT SENT ANYWHERE</span>
+            <pre id="webhook-json"></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer id="docs">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">SealedQuote</div>
+        <p>The missing negotiation layer for agentic commerce. The core library has zero runtime
+          dependencies; this demo page additionally loads webfonts and a Lottie player from CDNs,
+          with solid fallbacks if they fail.</p>
+      </div>
+      <div>
+        <h3>CATALOGUE</h3>
+        <ul>
+          <li><a href="#demo">Live demo</a></li>
+          <li><a href="#how">How it works</a></li>
+          <li><a href="#stack">Stack position</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>REPOSITORY</h3>
+        <ul>
+          <li><a href="https://github.com/Mrgon134/sealedquote">GitHub repository</a></li>
+          <li><a href="../docs/DESIGN.md">Design documentation</a></li>
+          <li><a href="https://github.com/Mrgon134/sealedquote/blob/main/LICENSE">MIT license</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-legal">
+      <span>OPEN SOURCE · MIT · BY IRFAN ZAEN</span>
+      <span>DEMO DATA FICTIONAL · NO PAYMENTS · NOTHING LEAVES YOUR BROWSER</span>
+    </div>
+  </div>
+</footer>
+<script defer src="https://cdn.jsdelivr.net/npm/lottie-web@5.13.0/build/player/lottie_light.min.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var fmt = new Intl.NumberFormat("en-US", {
+    style: "currency", currency: "USD", maximumFractionDigits: 0
+  });
+  // All amounts are integer cents (USD), matching the library core.
+  function fmtCents(cents) { return fmt.format(Math.round(cents) / 100); }
+
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---- menu bar: solid state change on scroll + mobile drawer ---- */
+  var menubar = document.getElementById("menubar");
+  var menuButton = document.getElementById("menu-button");
+  var mobileMenu = document.getElementById("mobile-menu");
+  function onScroll() {
+    menubar.classList.toggle("scrolled", window.scrollY > 8);
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+  function setMenu(open) {
+    mobileMenu.classList.toggle("open", open);
+    menuButton.setAttribute("aria-expanded", String(open));
+    menuButton.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+  }
+  menuButton.addEventListener("click", function () {
+    setMenu(menuButton.getAttribute("aria-expanded") !== "true");
+  });
+  mobileMenu.addEventListener("click", function (e) {
+    if (e.target.closest("a")) setMenu(false);
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && menuButton.getAttribute("aria-expanded") === "true") {
+      setMenu(false);
+      menuButton.focus();
+    }
+  });
+
+
+  /* ---- nav active state: one hemat IntersectionObserver ---- */
+  (function initNavActive() {
+    if (!("IntersectionObserver" in window)) return;
+    var links = document.querySelectorAll('.nav-links a[href^="#"], .mobile-menu a[href^="#"]');
+    var byId = {};
+    links.forEach(function (a) {
+      var id = a.getAttribute("href").slice(1);
+      (byId[id] = byId[id] || []).push(a);
+    });
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        links.forEach(function (a) {
+          a.classList.remove("active");
+          a.removeAttribute("aria-current");
+        });
+        (byId[entry.target.id] || []).forEach(function (a) {
+          a.classList.add("active");
+          a.setAttribute("aria-current", "true");
+        });
+      });
+    }, { rootMargin: "-30% 0px -60% 0px" });
+    ["demo", "how", "stack"].forEach(function (id) {
+      var sec = document.getElementById(id);
+      if (sec) io.observe(sec);
+    });
+  })();
+
+  /* ---- sealed envelope animation (hand-authored Lottie, demo only;
+     the core library stays zero-dependency). The static SVG fallback is
+     only hidden after the player confirms it loaded. ---- */
+  var SEALED_ENVELOPE = /*LOTTIE-DATA-START*/{"v":"5.7.0","fr":30,"ip":0,"op":75,"w":480,"h":360,"nm":"sealed-envelope","ddd":0,"assets":[],"layers":[{"ddd":0,"ind":1,"ty":4,"nm":"seal ring pulse","sr":1,"ks":{"o":{"a":1,"k":[{"t":0,"s":[0],"e":[0],"o":{"x":[0.4],"y":[0]},"i":{"x":[0.2],"y":[1]}},{"t":47,"s":[0],"e":[90],"o":{"x":[0.16],"y":[1]},"i":{"x":[0.4],"y":[0]}},{"t":48,"s":[90],"e":[0],"o":{"x":[0.16],"y":[1]},"i":{"x":[0.4],"y":[0]}},{"t":64,"s":[0]}]},"r":{"a":0,"k":0},"p":{"a":0,"k":[240,238,0]},"a":{"a":0,"k":[240,238,0]},"s":{"a":1,"k":[{"t":48,"s":[55,55,100],"e":[175,175,100],"o":{"x":[0.16],"y":[1]},"i":{"x":[0.4],"y":[0]}},{"t":64,"s":[175,175,100]}]}},"ao":0,"shapes":[{"ty":"gr","nm":"ring","it":[{"ty":"el","d":1,"s":{"a":0,"k":[84,84]},"p":{"a":0,"k":[240,238]}},{"ty":"st","c":{"a":0,"k":[0.8941176470588236,0.3411764705882353,0.1803921568627451,1]},"o":{"a":0,"k":100},"w":{"a":0,"k":5},"lc":2,"lj":2},{"ty":"tr","p":{"a":0,"k":[0,0]},"a":{"a":0,"k":[0,0]},"s":{"a":0,"k":[100,100]},"r":{"a":0,"k":0},"o":{"a":0,"k":100}}]}],"ip":0,"op":75,"st":0,"bm":0},{"ddd":0,"ind":2,"ty":4,"nm":"seal stamp","sr":1,"ks":{"o":{"a":1,"k":[{"t":0,"s":[0],"e":[0],"o":{"x":[0.4],"y":[0]},"i":{"x":[0.2],"y":[1]}},{"t":35,"s":[0],"e":[100],"o":{"x":[0.16],"y":[1]},"i":{"x":[0.4],"y":[0]}},{"t":37,"s":[100]}]},"r":{"a":0,"k":0},"p":{"a":1,"k":[{"t":36,"s":[240,110,0],"e":[240,238,0],"o":{"x":[0.42],"y":[0]},"i":{"x":[0.7],"y":[1]}},{"t":48,"s":[240,238,0]}]},"a":{"a":0,"k":[240,238,0]},"s":{"a":1,"k":[{"t":48,"s":[100,100,100],"e":[114,82,100],"o":{"x":[0.16],"y":[1]},"i":{"x":[0.4],"y":[0]}},{"t":52,"s":[114,82,100],"e":[100,100,100],"o":{"x":[0.16],"y":[1]},"i":{"x":[0.4],"y":[0]}},{"t":56,"s":[100,100,100]}]}},"ao":0,"shapes":[{"ty":"gr","nm":"seal check","it":[{"ty":"sh","ks":{"a":0,"k":{"i":[[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0]],"v":[[225,239],[236,250],[257,227]],"c":false}}},{"ty":"st","c":{"a":0,"k":[0.9490196078431372,0.9372549019607843,0.9019607843137255,1]},"o":{"a":0,"k":100},"w":{"a":0,"k":6},"lc":2,"lj":2},{"ty":"tr","p":{"a":0,"k":[0,0]},"a":{"a":0,"k":[0,0]},"s":{"a":0,"k":[100,100]},"r":{"a":0,"k":0},"o":{"a":0,"k":100}}]},{"ty":"gr","nm":"seal inner ring","it":[{"ty":"el","d":1,"s":{"a":0,"k":[50,50]},"p":{"a":0,"k":[240,238]}},{"ty":"st","c":{"a":0,"k":[0.9490196078431372,0.9372549019607843,0.9019607843137255,1]},"o":{"a":0,"k":100},"w":{"a":0,"k":2.5},"lc":2,"lj":2},{"ty":"tr","p":{"a":0,"k":[0,0]},"a":{"a":0,"k":[0,0]},"s":{"a":0,"k":[100,100]},"r":{"a":0,"k":0},"o":{"a":0,"k":100}}]},{"ty":"gr","nm":"seal disc","it":[{"ty":"el","d":1,"s":{"a":0,"k":[68,68]},"p":{"a":0,"k":[240,238]}},{"ty":"fl","c":{"a":0,"k":[0.8941176470588236,0.3411764705882353,0.1803921568627451,1]},"o":{"a":0,"k":100},"r":1},{"ty":"st","c":{"a":0,"k":[0.08627450980392157,0.07450980392156863,0.054901960784313725,1]},"o":{"a":0,"k":100},"w":{"a":0,"k":3},"lc":2,"lj":2},{"ty":"tr","p":{"a":0,"k":[0,0]},"a":{"a":0,"k":[0,0]},"s":{"a":0,"k":[100,100]},"r":{"a":0,"k":0},"o":{"a":0,"k":100}}]}],"ip":0,"op":75,"st":0,"bm":0},{"ddd":0,"ind":3,"ty":4,"nm":"flap closed","sr":1,"ks":{"o":{"a":1,"k":[{"t":0,"s":[0],"e":[0],"o":{"x":[0.4],"y":[0]},"i":{"x":[0.2],"y":[1]}},{"t":23,"s":[0],"e":[100],"o":{"x":[0.16],"y":[1]},"i":{"x":[0.4],"y":[0]}},{"t":27,"s":[100]}]},"r":{"a":0,"k":0},"p":{"a":0,"k":[240,150,0]},"a":{"a":0,"k":[240,150,0]},"s":{"a":1,"k":[{"t":24,"s":[100,8,100],"e":[100,100,100],"o":{"x":[0.16],"y":[1]},"i":{"x":[0.4],"y":[0]}},{"t":36,"s":[100,100,100]}]}},"ao":0,"shapes":[{"ty":"gr","nm":"flap","it":[{"ty":"sh","ks":{"a":0,"k":{"i":[[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0]],"v":[[90,150],[390,150],[240,242]],"c":true}}},{"ty":"fl","c":{"a":0,"k":[0.9372549019607843,0.8901960784313725,0.7843137254901961,1]},"o":{"a":0,"k":100},"r":1},{"ty":"st","c":{"a":0,"k":[0.08627450980392157,0.07450980392156863,0.054901960784313725,1]},"o":{"a":0,"k":100},"w":{"a":0,"k":3},"lc":2,"lj":2},{"ty":"tr","p":{"a":0,"k":[0,0]},"a":{"a":0,"k":[0,0]},"s":{"a":0,"k":[100,100]},"r":{"a":0,"k":0},"o":{"a":0,"k":100}}]}],"ip":0,"op":75,"st":0,"bm":0},{"ddd":0,"ind":4,"ty":4,"nm":"envelope front","sr":1,"ks":{"o":{"a":1,"k":[{"t":0,"s":[0],"e":[100],"o":{"x":[0.16],"y":[1]},"i":{"x":[0.4],"y":[0]}},{"t":6,"s":[100]}]},"r":{"a":0,"k":0},"p":{"a":1,"k":[{"t":0,"s":[0,18,0],"e":[0,0,0],"o":{"x":[0.16],"y":[1]},"i":{"x":[0.4],"y":[0]}},{"t":6,"s":[0,0,0]}]},"a":{"a":0,"k":[0,0,0]},"s":{"a":0,"k":[100,100,100]}},"ao":0,"shapes":[{"ty":"gr","nm":"postmark ring","it":[{"ty":"el","d":1,"s":{"a":0,"k":[44,44]},"p":{"a":0,"k":[342,196]}},{"ty":"st","c":{"a":0,"k":[0.8941176470588236,0.3411764705882353,0.1803921568627451,1]},"o":{"a":0,"k":100},"w":{"a":0,"k":3},"lc":2,"lj":2},{"ty":"tr","p":{"a":0,"k":[0,0]},"a":{"a":0,"k":[0,0]},"s":{"a":0,"k":[100,100]},"r":{"a":0,"k":0},"o":{"a":0,"k":100}}]},{"ty":"gr","nm":"postmark waves","it":[{"ty":"sh","ks":{"a":0,"k":{"i":[[0,0],[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0],[0,0]],"v":[[300,186],[314,180],[328,186],[342,180]],"c":false}}},{"ty":"st","c":{"a":0,"k":[0.8941176470588236,0.3411764705882353,0.1803921568627451,1]},"o":{"a":0,"k":100},"w":{"a":0,"k":2.5},"lc":2,"lj":2},{"ty":"tr","p":{"a":0,"k":[0,0]},"a":{"a":0,"k":[0,0]},"s":{"a":0,"k":[100,100]},"r":{"a":0,"k":0},"o":{"a":0,"k":100}}]},{"ty":"gr","nm":"address line 1","it":[{"ty":"rc","d":1,"s":{"a":0,"k":[150,8]},"p":{"a":0,"k":[185,268]},"r":{"a":0,"k":4}},{"ty":"fl","c":{"a":0,"k":[0.08627450980392157,0.07450980392156863,0.054901960784313725,1]},"o":{"a":0,"k":100},"r":1},{"ty":"tr","p":{"a":0,"k":[0,0]},"a":{"a":0,"k":[0,0]},"s":{"a":0,"k":[100,100]},"r":{"a":0,"k":0},"o":{"a":0,"k":100}}]},{"ty":"gr","nm":"address line 2","it":[{"ty":"rc","d":1,"s":{"a":0,"k":[100,7]},"p":{"a":0,"k":[160,286]},"r":{"a":0,"k":3}},{"ty":"fl","c":{"a":0,"k":[0.5411764705882353,0.5058823529411764,0.44313725490196076,1]},"o":{"a":0,"k":100},"r":1},{"ty":"tr","p":{"a":0,"k":[0,0]},"a":{"a":0,"k":[0,0]},"s":{"a":0,"k":[100,100]},"r":{"a":0,"k":0},"o":{"a":0,"k":100}}]},{"ty":"gr","nm":"fold left","it":[{"ty":"sh","ks":{"a":0,"k":{"i":[[0,0],[0,0]],"o":[[0,0],[0,0]],"v":[[92,152],[238,240]],"c":false}}},{"ty":"st","c":{"a":0,"k":[0.5411764705882353,0.5058823529411764,0.44313725490196076,1]},"o":{"a":0,"k":100},"w":{"a":0,"k":2},"lc":2,"lj":2},{"ty":"tr","p":{"a":0,"k":[0,0]},"a":{"a":0,"k":[0,0]},"s":{"a":0,"k":[100,100]},"r":{"a":0,"k":0},"o":{"a":0,"k":100}}]},{"ty":"gr","nm":"fold right","it":[{"ty":"sh","ks":{"a":0,"k":{"i":[[0,0],[0,0]],"o":[[0,0],[0,0]],"v":[[388,152],[242,240]],"c":false}}},{"ty":"st","c":{"a":0,"k":[0.5411764705882353,0.5058823529411764,0.44313725490196076,1]},"o":{"a":0,"k":100},"w":{"a":0,"k":2},"lc":2,"lj":2},{"ty":"tr","p":{"a":0,"k":[0,0]},"a":{"a":0,"k":[0,0]},"s":{"a":0,"k":[100,100]},"r":{"a":0,"k":0},"o":{"a":0,"k":100}}]},{"ty":"gr","nm":"body","it":[{"ty":"rc","d":1,"s":{"a":0,"k":[300,150]},"p":{"a":0,"k":[240,225]},"r":{"a":0,"k":6}},{"ty":"fl","c":{"a":0,"k":[0.984313725490196,0.9764705882352941,0.9490196078431372,1]},"o":{"a":0,"k":100},"r":1},{"ty":"st","c":{"a":0,"k":[0.08627450980392157,0.07450980392156863,0.054901960784313725,1]},"o":{"a":0,"k":100},"w":{"a":0,"k":3},"lc":2,"lj":2},{"ty":"tr","p":{"a":0,"k":[0,0]},"a":{"a":0,"k":[0,0]},"s":{"a":0,"k":[100,100]},"r":{"a":0,"k":0},"o":{"a":0,"k":100}}]}],"ip":0,"op":75,"st":0,"bm":0},{"ddd":0,"ind":5,"ty":4,"nm":"letter","sr":1,"ks":{"o":{"a":1,"k":[{"t":0,"s":[0],"e":[0],"o":{"x":[0.4],"y":[0]},"i":{"x":[0.2],"y":[1]}},{"t":5,"s":[0],"e":[100],"o":{"x":[0.16],"y":[1]},"i":{"x":[0.4],"y":[0]}},{"t":8,"s":[100]}]},"r":{"a":0,"k":0},"p":{"a":1,"k":[{"t":6,"s":[0,-42,0],"e":[0,80,0],"o":{"x":[0.4],"y":[0]},"i":{"x":[0.2],"y":[1]}},{"t":24,"s":[0,80,0]}]},"a":{"a":0,"k":[0,0,0]},"s":{"a":0,"k":[100,100,100]}},"ao":0,"shapes":[{"ty":"gr","nm":"line 4","it":[{"ty":"rc","d":1,"s":{"a":0,"k":[110,10]},"p":{"a":0,"k":[205,186]},"r":{"a":0,"k":5}},{"ty":"fl","c":{"a":0,"k":[0.09019607843137255,0.3411764705882353,0.22745098039215686,1]},"o":{"a":0,"k":100},"r":1},{"ty":"tr","p":{"a":0,"k":[0,0]},"a":{"a":0,"k":[0,0]},"s":{"a":0,"k":[100,100]},"r":{"a":0,"k":0},"o":{"a":0,"k":100}}]},{"ty":"gr","nm":"line 3","it":[{"ty":"rc","d":1,"s":{"a":0,"k":[170,7]},"p":{"a":0,"k":[240,160]},"r":{"a":0,"k":3}},{"ty":"fl","c":{"a":0,"k":[0.5411764705882353,0.5058823529411764,0.44313725490196076,1]},"o":{"a":0,"k":100},"r":1},{"ty":"tr","p":{"a":0,"k":[0,0]},"a":{"a":0,"k":[0,0]},"s":{"a":0,"k":[100,100]},"r":{"a":0,"k":0},"o":{"a":0,"k":100}}]},{"ty":"gr","nm":"line 2","it":[{"ty":"rc","d":1,"s":{"a":0,"k":[200,7]},"p":{"a":0,"k":[240,142]},"r":{"a":0,"k":3}},{"ty":"fl","c":{"a":0,"k":[0.5411764705882353,0.5058823529411764,0.44313725490196076,1]},"o":{"a":0,"k":100},"r":1},{"ty":"tr","p":{"a":0,"k":[0,0]},"a":{"a":0,"k":[0,0]},"s":{"a":0,"k":[100,100]},"r":{"a":0,"k":0},"o":{"a":0,"k":100}}]},{"ty":"gr","nm":"line 1","it":[{"ty":"rc","d":1,"s":{"a":0,"k":[180,8]},"p":{"a":0,"k":[240,122]},"r":{"a":0,"k":4}},{"ty":"fl","c":{"a":0,"k":[0.08627450980392157,0.07450980392156863,0.054901960784313725,1]},"o":{"a":0,"k":100},"r":1},{"ty":"tr","p":{"a":0,"k":[0,0]},"a":{"a":0,"k":[0,0]},"s":{"a":0,"k":[100,100]},"r":{"a":0,"k":0},"o":{"a":0,"k":100}}]},{"ty":"gr","nm":"header bar","it":[{"ty":"rc","d":1,"s":{"a":0,"k":[240,16]},"p":{"a":0,"k":[240,92]},"r":{"a":0,"k":0}},{"ty":"fl","c":{"a":0,"k":[0.9137254901960784,0.7058823529411765,0.2980392156862745,1]},"o":{"a":0,"k":100},"r":1},{"ty":"tr","p":{"a":0,"k":[0,0]},"a":{"a":0,"k":[0,0]},"s":{"a":0,"k":[100,100]},"r":{"a":0,"k":0},"o":{"a":0,"k":100}}]},{"ty":"gr","nm":"sheet","it":[{"ty":"rc","d":1,"s":{"a":0,"k":[240,150]},"p":{"a":0,"k":[240,150]},"r":{"a":0,"k":4}},{"ty":"fl","c":{"a":0,"k":[0.984313725490196,0.9764705882352941,0.9490196078431372,1]},"o":{"a":0,"k":100},"r":1},{"ty":"st","c":{"a":0,"k":[0.08627450980392157,0.07450980392156863,0.054901960784313725,1]},"o":{"a":0,"k":100},"w":{"a":0,"k":3},"lc":2,"lj":2},{"ty":"tr","p":{"a":0,"k":[0,0]},"a":{"a":0,"k":[0,0]},"s":{"a":0,"k":[100,100]},"r":{"a":0,"k":0},"o":{"a":0,"k":100}}]}],"ip":0,"op":75,"st":0,"bm":0},{"ddd":0,"ind":6,"ty":4,"nm":"flap open","sr":1,"ks":{"o":{"a":1,"k":[{"t":0,"s":[0],"e":[100],"o":{"x":[0.16],"y":[1]},"i":{"x":[0.4],"y":[0]}},{"t":6,"s":[100],"e":[100],"o":{"x":[0.4],"y":[0]},"i":{"x":[0.2],"y":[1]}},{"t":24,"s":[100],"e":[0],"o":{"x":[0.16],"y":[1]},"i":{"x":[0.4],"y":[0]}},{"t":32,"s":[0]}]},"r":{"a":0,"k":0},"p":{"a":1,"k":[{"t":0,"s":[0,18,0],"e":[0,0,0],"o":{"x":[0.16],"y":[1]},"i":{"x":[0.4],"y":[0]}},{"t":6,"s":[0,0,0]}]},"a":{"a":0,"k":[0,0,0]},"s":{"a":0,"k":[100,100,100]}},"ao":0,"shapes":[{"ty":"gr","nm":"flap","it":[{"ty":"sh","ks":{"a":0,"k":{"i":[[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0]],"v":[[90,150],[390,150],[240,52]],"c":true}}},{"ty":"fl","c":{"a":0,"k":[0.8901960784313725,0.8431372549019608,0.7215686274509804,1]},"o":{"a":0,"k":100},"r":1},{"ty":"st","c":{"a":0,"k":[0.08627450980392157,0.07450980392156863,0.054901960784313725,1]},"o":{"a":0,"k":100},"w":{"a":0,"k":3},"lc":2,"lj":2},{"ty":"tr","p":{"a":0,"k":[0,0]},"a":{"a":0,"k":[0,0]},"s":{"a":0,"k":[100,100]},"r":{"a":0,"k":0},"o":{"a":0,"k":100}}]}],"ip":0,"op":75,"st":0,"bm":0},{"ddd":0,"ind":7,"ty":4,"nm":"shadow","sr":1,"ks":{"o":{"a":1,"k":[{"t":0,"s":[0],"e":[100],"o":{"x":[0.16],"y":[1]},"i":{"x":[0.4],"y":[0]}},{"t":6,"s":[100]}]},"r":{"a":0,"k":0},"p":{"a":0,"k":[0,0,0]},"a":{"a":0,"k":[0,0,0]},"s":{"a":0,"k":[100,100,100]}},"ao":0,"shapes":[{"ty":"gr","nm":"shadow","it":[{"ty":"el","d":1,"s":{"a":0,"k":[320,30]},"p":{"a":0,"k":[240,318]}},{"ty":"fl","c":{"a":0,"k":[0.8470588235294118,0.8117647058823529,0.7058823529411765,1]},"o":{"a":0,"k":100},"r":1},{"ty":"tr","p":{"a":0,"k":[0,0]},"a":{"a":0,"k":[0,0]},"s":{"a":0,"k":[100,100]},"r":{"a":0,"k":0},"o":{"a":0,"k":100}}]}],"ip":0,"op":75,"st":0,"bm":0}]}/*LOTTIE-DATA-END*/;
+  function initEnvelope() {
+    var box = document.getElementById("lottie-box");
+    var fallback = document.getElementById("lottie-fallback");
+    if (!box || !window.lottie) return;
+    var anim = null;
+    try {
+      anim = window.lottie.loadAnimation({
+        container: box,
+        renderer: "svg",
+        loop: false,
+        autoplay: false,
+        animationData: JSON.parse(JSON.stringify(SEALED_ENVELOPE))
+      });
+    } catch (err) { return; }
+    if (!anim) return;
+    var completed = false;
+    anim.addEventListener("complete", function () { completed = true; });
+    anim.addEventListener("DOMLoaded", function () {
+      if (fallback) fallback.hidden = true;
+      if (reduced) { anim.goToAndStop(74, true); completed = true; }
+    });
+    if ("IntersectionObserver" in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (reduced) return;
+          if (entry.isIntersecting) {
+            if (!completed) anim.play(); // start, or resume after scrolling back
+          } else {
+            anim.pause();
+          }
+        });
+      }, { threshold: 0.35 });
+      io.observe(box);
+    } else if (!reduced) {
+      anim.play();
+    }
+    box.addEventListener("click", function () {
+      if (reduced) return;
+      completed = false;
+      anim.goToAndPlay(30, true); // replay the seal stamp segment
+    });
+  }
+  // The player script is deferred, so it runs before DOMContentLoaded;
+  // wait for that event before touching window.lottie.
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initEnvelope);
+  } else {
+    initEnvelope();
+  }
+
+
+  /* ---- scroll reveal: once per element, transform/opacity only ---- */
+  (function initReveal() {
+    if (reduced || !("IntersectionObserver" in window)) return;
+    var targets = document.querySelectorAll("[data-reveal]");
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("in");
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
+    targets.forEach(function (t) { t.classList.add("will-reveal"); io.observe(t); });
+  })();
+
+  /* ---- price flow: rAF spring integrator, settles exactly ---- */
+  var springs = [];
+  var rafId = null;
+  function tickSprings() {
+    rafId = null;
+    var alive = false;
+    springs.forEach(function (s) {
+      if (s.done) return;
+      var k = 0.14, damping = 0.78;
+      s.v = (s.v + (s.to - s.x) * k) * damping;
+      s.x += s.v;
+      if (Math.abs(s.to - s.x) < 60 && Math.abs(s.v) < 60) {
+        s.x = s.to; s.done = true;
+      } else { alive = true; }
+      s.render(s.x);
+    });
+    springs = springs.filter(function (s) { return !s.done; });
+    if (alive || springs.length) rafId = requestAnimationFrame(tickSprings);
+  }
+  function flowValue(node, fromCents, toCents, delayMs) {
+    if (reduced) { node.textContent = fmtCents(toCents); return; }
+    var s = {
+      x: fromCents, v: 0, to: toCents, done: false,
+      render: function (x) { node.textContent = fmtCents(x); }
+    };
+    node.textContent = fmtCents(fromCents);
+    setTimeout(function () {
+      springs.push(s);
+      if (!rafId) rafId = requestAnimationFrame(tickSprings);
+    }, delayMs || 0);
+  }
+
+  // Fictional demo sellers. Client-side code cannot keep secrets from
+  // view-source, so this demo deliberately contains NO seller floor values.
+  // Each counter is a fixed pre-committed seller price (not derived from any
+  // hidden bound), so it cannot be used to back out a floor. In production,
+  // floors never leave the seller server. Amounts: integer cents (USD).
+  var sellers = [
+    { id: "northwind", name: "Northwind Cloud", lot: "LOT 01", initialCents: 1840000, preCommittedCounterCents: 1697500,
+      terms: ["Net-30 payment", "Onboarding in 2 weeks", "99.9% uptime SLA"] },
+    { id: "acme", name: "Acme Systems", lot: "LOT 02", initialCents: 1695000, preCommittedCounterCents: 1620000,
+      terms: ["Net-15 payment", "Onboarding in 3 weeks", "99.5% uptime SLA"] },
+    { id: "globex", name: "Globex IT", lot: "LOT 03", initialCents: 1980000, preCommittedCounterCents: 1805000,
+      terms: ["Net-45 payment", "Onboarding in 1 week", "99.9% SLA + dedicated CSM"] }
+  ];
+
+  var state = { quoted: false, negotiated: false, winnerId: null, receiptFor: null };
+
+  var els = {
+    cards: document.getElementById("cards"),
+    ceiling: document.getElementById("ceiling"),
+    ceilingNum: document.getElementById("ceiling-num"),
+    ceilingBox: document.getElementById("ceiling-box"),
+    ceilingDisplay: document.getElementById("ceiling-display"),
+    ceilingHero: document.getElementById("ceiling-hero"),
+    ceilingHeroDisplay: document.getElementById("ceiling-hero-display"),
+    panelStatus: document.getElementById("panel-status"),
+    lotRows: document.querySelectorAll("#lot-rows li"),
+    runRfq: document.getElementById("run-rfq"),
+    runNeg: document.getElementById("run-neg"),
+    reset: document.getElementById("reset"),
+    heroRun: document.getElementById("hero-run"),
+    hint: document.getElementById("action-hint"),
+    arbiterBox: document.getElementById("arbiter-box"),
+    arbiterStatus: document.getElementById("arbiter-status"),
+    arbiterDetail: document.getElementById("arbiter-detail"),
+    verdictStamp: document.getElementById("verdict-stamp"),
+    consent: document.getElementById("consent"),
+    consentNote: document.getElementById("consent-note"),
+    handoff: document.getElementById("handoff"),
+    receipt: document.getElementById("receipt"),
+    receiptSummary: document.getElementById("receipt-summary"),
+    receiptHash: document.getElementById("receipt-hash"),
+    receiptExpiry: document.getElementById("receipt-expiry"),
+    hashKind: document.getElementById("hash-kind"),
+    webhookJson: document.getElementById("webhook-json"),
+    steps: document.querySelectorAll("#steps li")
+  };
+
+  function ceilingCents() { return Math.round(Number(els.ceiling.value)) * 100; }
+  function priceOf(s) { return state.negotiated ? s.preCommittedCounterCents : s.initialCents; }
+
+  function setStep(current) {
+    els.steps.forEach(function (li) {
+      var n = Number(li.getAttribute("data-step"));
+      li.classList.toggle("on", n === current);
+      li.classList.toggle("done", n < current);
+    });
+  }
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  function syncLotPanel() {
+    els.lotRows.forEach(function (li) {
+      var s = sellers.filter(function (x) { return x.id === li.getAttribute("data-lot"); })[0];
+      var stateEl = li.querySelector(".lot-state");
+      var isWinner = state.negotiated && state.winnerId === s.id;
+      li.classList.toggle("winner-row", isWinner);
+      if (isWinner) stateEl.textContent = "★ " + fmtCents(priceOf(s));
+      else if (state.quoted) stateEl.textContent = fmtCents(priceOf(s));
+      else stateEl.textContent = "sealed";
+    });
+    els.panelStatus.textContent = !state.quoted ? "SEALED"
+      : !state.negotiated ? "QUOTES IN"
+      : state.winnerId ? "WINNER SEALED" : "NO-DEAL";
+  }
+
+  function renderCards(animate) {
+    while (els.cards.firstChild) els.cards.removeChild(els.cards.firstChild);
+    sellers.forEach(function (s, i) {
+      var card = el("article", "card" + (state.quoted ? " live" : ""));
+      card.id = "card-" + s.id;
+      card.style.setProperty("--slam-d", (i * 0.14) + "s");
+      if (state.negotiated && state.winnerId === s.id) card.classList.add("winner");
+      if (state.negotiated && state.winnerId && state.winnerId !== s.id) card.classList.add("loser");
+
+      var head = el("div", "card-head");
+      head.appendChild(el("span", null, s.lot));
+      head.appendChild(el("span", null, state.negotiated && state.winnerId === s.id ? "WINNER" : "ENVELOPE"));
+      card.appendChild(head);
+
+      var body = el("div", "card-body");
+      body.appendChild(el("div", "seller", s.name));
+      body.appendChild(el("div", "seller-tag", "fictional demo seller"));
+
+      var amount = null, flowFrom = 0;
+      if (!state.quoted) {
+        var sealed = el("div", "price sealed-price");
+        sealed.appendChild(document.createTextNode("Sealed "));
+        var redact = el("span", "redact", "██████");
+        redact.setAttribute("aria-hidden", "true");
+        sealed.appendChild(redact);
+        sealed.setAttribute("aria-label", "No quote yet");
+        body.appendChild(sealed);
+        body.appendChild(el("div", "per", "Awaiting RFQ · floor: never leaves the seller server"));
+      } else if (!state.negotiated) {
+        var price1 = el("div", "price");
+        amount = el("span", "amount", fmtCents(s.initialCents));
+        amount.setAttribute("data-amount-cents", String(s.initialCents));
+        price1.appendChild(amount);
+        body.appendChild(price1);
+        body.appendChild(el("div", "per", "total · 50 seats + onboarding · 12 months"));
+        flowFrom = Math.round(s.initialCents * 1.18);
+      } else {
+        var pct = Math.round((1 - s.preCommittedCounterCents / s.initialCents) * 100);
+        var price2 = el("div", "price");
+        price2.appendChild(el("span", "was", fmtCents(s.initialCents)));
+        amount = el("span", "amount", fmtCents(s.preCommittedCounterCents));
+        amount.setAttribute("data-amount-cents", String(s.preCommittedCounterCents));
+        price2.appendChild(amount);
+        body.appendChild(price2);
+        var per = el("div", "per", "final counter · ");
+        per.appendChild(el("span", "delta", "−" + pct + "%"));
+        per.appendChild(document.createTextNode(" after 1 round"));
+        body.appendChild(per);
+        flowFrom = s.initialCents;
+      }
+
+      var terms = el("ul", "terms");
+      s.terms.forEach(function (t) { terms.appendChild(el("li", null, t)); });
+      body.appendChild(terms);
+
+      if (state.negotiated && state.winnerId === s.id) {
+        body.appendChild(el("span", "state-chip win", "★ Winner"));
+      } else if (state.negotiated && state.winnerId) {
+        body.appendChild(el("span", "state-chip out", "Not selected"));
+      } else if (state.negotiated && !state.winnerId) {
+        body.appendChild(el("span", "state-chip out", "Not selected — no deal"));
+      } else {
+        body.appendChild(el("span", "state-chip sealed", "Pre-committed counter"));
+      }
+
+      var stampText = state.negotiated && state.winnerId === s.id ? "WINNER"
+        : state.negotiated ? "FINAL" : "SEALED";
+      var stamp = el("span", "stamp", stampText);
+      stamp.setAttribute("aria-hidden", "true");
+      card.appendChild(body);
+      card.appendChild(stamp);
+
+      els.cards.appendChild(card);
+      if (animate && state.quoted && amount) {
+        flowValue(amount, flowFrom, Number(amount.getAttribute("data-amount-cents")), i * 140);
+      }
+    });
+    syncLotPanel();
+  }
+
+  function cheapest() {
+    var best = null;
+    sellers.forEach(function (s) {
+      if (!best || priceOf(s) < priceOf(best)) best = s;
+    });
+    return best;
+  }
+
+  // Arbiter: cheapest final quote at or under the buyer's terms wins.
+  // Before negotiation the verdict is provisional and the ceiling may move;
+  // negotiation is one-shot: afterwards the ceiling locks until demo reset,
+  // so the verdict cannot be re-arbitrated. Status text never echoes the
+  // ceiling value.
+  function arbitrate() {
+    if (!state.quoted) {
+      state.winnerId = null;
+      els.arbiterBox.className = "arbiter";
+      els.arbiterStatus.textContent = "Awaiting RFQ";
+      els.arbiterDetail.textContent = "The arbiter picks the cheapest final quote at or under the buyer's terms — or declares no-deal. Ceiling not disclosed.";
+      return;
+    }
+    var best = cheapest();
+    var bestPrice = priceOf(best);
+    var cap = ceilingCents();
+
+    if (!state.negotiated) {
+      state.winnerId = null;
+      els.arbiterBox.className = "arbiter";
+      if (bestPrice <= cap) {
+        els.arbiterStatus.textContent = "Provisional leader: " + best.name + " at " + fmtCents(bestPrice);
+        els.arbiterDetail.textContent = "Provisional only. Adjust the ceiling now if you like — it locks when the one negotiation round runs.";
+      } else {
+        els.arbiterStatus.textContent = "Provisional no-deal";
+        els.arbiterDetail.textContent = "No quote meets the buyer's terms yet. The one negotiation round may close the gap. Ceiling not disclosed.";
+      }
+      return;
+    }
+
+    if (bestPrice <= cap) {
+      state.winnerId = best.id;
+      els.arbiterBox.className = "arbiter win";
+      els.verdictStamp.textContent = "WINNER";
+      els.arbiterStatus.textContent = "Winner: " + best.name + " — " + fmtCents(bestPrice);
+      els.arbiterDetail.textContent = "Cheapest final quote, at or under the buyer's terms. Sellers learn only their own result. Ceiling not disclosed. Arbitration is final — reset the demo to run it again.";
+    } else {
+      state.winnerId = null;
+      els.arbiterBox.className = "arbiter nodeal";
+      els.verdictStamp.textContent = "NO-DEAL";
+      els.arbiterStatus.textContent = "NO-DEAL";
+      els.arbiterDetail.textContent = "No seller met the buyer's terms — no deal. Ceiling not disclosed. Arbitration is final; reset the demo to try different terms.";
+    }
+  }
+
+  function syncConsent() {
+    var hasWinner = state.negotiated && !!state.winnerId;
+    if (!hasWinner) {
+      els.consent.checked = false;
+      els.consent.disabled = true;
+      els.consentNote.textContent = state.negotiated
+        ? "No winner right now (no-deal), so there is nothing to approve. Consent stays fail-closed."
+        : "Available once the arbiter has a winner.";
+    } else {
+      els.consent.disabled = false;
+      var w = sellers.filter(function (s) { return s.id === state.winnerId; })[0];
+      els.consentNote.textContent = "Approving: " + w.name + " at " + fmtCents(w.preCommittedCounterCents) + " total (USD, 12 months).";
+    }
+    els.handoff.disabled = !(hasWinner && els.consent.checked);
+
+    // A receipt is only valid for the exact winner + ceiling it was issued under.
+    if (state.receiptFor && state.receiptFor !== state.winnerId + "@" + ceilingCents()) {
+      state.receiptFor = null;
+      els.receipt.hidden = true;
+      els.consent.checked = false;
+      els.handoff.disabled = true;
+      els.hint.textContent = "Ceiling or winner changed — previous receipt invalidated. Re-confirm consent to hand off again.";
+    }
+  }
+
+  function setCeilingLocked(locked) {
+    els.ceiling.disabled = locked;
+    els.ceilingNum.disabled = locked;
+    els.ceilingHero.disabled = locked;
+    els.ceilingBox.classList.toggle("locked", locked);
+  }
+
+  function syncCeilingDisplay() {
+    els.ceilingDisplay.textContent = fmtCents(ceilingCents());
+    els.ceilingHeroDisplay.textContent = fmtCents(ceilingCents());
+  }
+
+  function refresh(animate) {
+    arbitrate();
+    renderCards(animate);
+    syncConsent();
+    syncCeilingDisplay();
+  }
+
+  function runRfq() {
+    if (state.quoted) return;
+    state.quoted = true;
+    state.negotiated = false;
+    state.receiptFor = null;
+    els.receipt.hidden = true;
+    els.runRfq.disabled = true;
+    els.runNeg.disabled = false;
+    setStep(3);
+    els.hint.textContent = "Step 2 done: three sealed quotes received. Step 3: run the single bounded negotiation round.";
+    refresh(true);
+  }
+  els.runRfq.addEventListener("click", runRfq);
+  els.heroRun.addEventListener("click", function () {
+    // Scroll only: the user sets the private ceiling first, then runs the
+    // RFQ themselves so the stamp/number choreography is not missed.
+    document.getElementById("demo").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  });
+
+  els.runNeg.addEventListener("click", function () {
+    // One bounded round: each seller reveals its pre-committed counter once.
+    // The request carries no ceiling and no rival prices.
+    state.negotiated = true;
+    els.runNeg.disabled = true;
+    setCeilingLocked(true); // one-shot arbitration: no re-arbitrating
+    setStep(5);
+    els.hint.textContent = "Negotiation complete — exactly one round, ceiling now locked. The arbiter has decided; consent is the last gate. Reset the demo to run again.";
+    refresh(true);
+  });
+
+  els.reset.addEventListener("click", function () {
+    state.quoted = false;
+    state.negotiated = false;
+    state.winnerId = null;
+    state.receiptFor = null;
+    els.receipt.hidden = true;
+    els.runRfq.disabled = false;
+    els.runNeg.disabled = true;
+    els.ceiling.value = 17500;
+    els.ceilingNum.value = 17500;
+    els.ceilingHero.value = 17500;
+    setCeilingLocked(false);
+    setStep(1);
+    els.hint.textContent = "Step 1: run the RFQ to collect three sealed quotes.";
+    refresh(false);
+  });
+
+  function onCeiling(source) {
+    if (state.negotiated) return; // locked after one-shot arbitration
+    var v = Number(source.value);
+    if (isNaN(v)) return;
+    v = Math.max(14000, Math.min(20000, v));
+    els.ceiling.value = v;
+    els.ceilingHero.value = v;
+    if (source !== els.ceilingNum) els.ceilingNum.value = v;
+    syncCeilingDisplay();
+    if (state.quoted) refresh(false);
+  }
+  els.ceiling.addEventListener("input", function () { onCeiling(els.ceiling); });
+  els.ceilingHero.addEventListener("input", function () { onCeiling(els.ceilingHero); });
+  els.ceilingNum.addEventListener("input", function () { onCeiling(els.ceilingNum); });
+  els.ceilingNum.addEventListener("change", function () { els.ceilingNum.value = els.ceiling.value; });
+
+  els.consent.addEventListener("change", syncConsent);
+
+  function fallbackHex(str) {
+    // Deterministic demo hash when WebCrypto is unavailable (e.g. file://).
+    var out = "", h1 = 0x811c9dc5, h2 = 0x01000193, i, c;
+    for (i = 0; i < str.length; i++) {
+      c = str.charCodeAt(i);
+      h1 = ((h1 ^ c) * 0x01000193) >>> 0;
+      h2 = ((h2 + c) * 0x85ebca6b) >>> 0;
+    }
+    var seed = h1, seed2 = h2;
+    while (out.length < 64) {
+      seed = ((seed ^ (seed << 13)) * 0x5bd1e995) >>> 0;
+      seed2 = ((seed2 + seed) * 0x27d4eb2f) >>> 0;
+      out += ("0000000" + seed.toString(16)).slice(-8);
+      out += ("0000000" + seed2.toString(16)).slice(-8);
+    }
+    return out.slice(0, 64);
+  }
+
+  function sha256Hex(str) {
+    if (window.crypto && crypto.subtle && window.TextEncoder) {
+      return crypto.subtle.digest("SHA-256", new TextEncoder().encode(str)).then(function (buf) {
+        return Array.prototype.map.call(new Uint8Array(buf), function (b) {
+          return ("0" + b.toString(16)).slice(-2);
+        }).join("");
+      });
+    }
+    return Promise.reject(new Error("WebCrypto unavailable"));
+  }
+
+  els.handoff.addEventListener("click", function () {
+    if (!state.winnerId || !els.consent.checked) return; // fail-closed
+    var w = sellers.filter(function (s) { return s.id === state.winnerId; })[0];
+    var expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+    var payload = {
+      event: "quote.accepted",
+      rfq_id: "SQ-RFQ-0042",
+      seller: w.name,
+      item: "50 SaaS seats + onboarding",
+      total_cents: w.preCommittedCounterCents,
+      currency: "USD",
+      contract_months: 12,
+      human_consent: true,
+      expires_at: expiresAt.toISOString(),
+      checkout_url: "https://example.com/checkout/sealedquote-demo",
+      note: "placeholder checkout URL; webhook formed locally, not sent"
+    };
+    var canonical = JSON.stringify(payload);
+    sha256Hex(canonical).then(function (hex) {
+      showReceipt(w, payload, hex, "(SHA-256, computed locally in your browser)", expiresAt);
+    }).catch(function () {
+      showReceipt(w, payload, fallbackHex(canonical), "(simulated demo hash — not SHA-256; WebCrypto unavailable)", expiresAt);
+    });
+  });
+
+  function showReceipt(w, payload, hex, kind, expiresAt) {
+    state.receiptFor = state.winnerId + "@" + ceilingCents();
+    els.receiptSummary.textContent = w.name + " — " + fmtCents(w.preCommittedCounterCents) + " total, 50 seats + onboarding, 12 months (USD).";
+    els.hashKind.textContent = kind;
+    els.receiptHash.textContent = hex;
+    els.receiptExpiry.textContent = expiresAt.toLocaleString("en-US", {
+      year: "numeric", month: "short", day: "numeric",
+      hour: "2-digit", minute: "2-digit", second: "2-digit"
+    });
+    var withHash = {};
+    Object.keys(payload).forEach(function (k) { withHash[k] = payload[k]; });
+    withHash.receipt_hash = hex;
+    els.webhookJson.textContent = JSON.stringify(withHash, null, 2);
+    els.receipt.hidden = false;
+    els.hint.textContent = "Handoff payload formed. In production this is where checkout (ACP/UCP adapter) or a webhook would take over — here, nothing leaves your browser.";
+    els.receipt.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "nearest" });
+  }
+
+  renderCards(false);
+  arbitrate();
+  syncConsent();
+  syncCeilingDisplay();
+})();
+</script>
+</body>
+</html>
