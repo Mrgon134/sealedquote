@@ -1,0 +1,63 @@
+{
+  "fictional": true,
+  "note": "CONTOH FIKTIF — toko, produk, harga, dan nomor WhatsApp di file ini tidak nyata. Ganti whatsapp dengan nomor toko Anda (digit saja, kode negara di depan) sebelum dipakai. floorPrice/maxDiscountPct adalah batas bawah rahasia penjual; counterPrice adalah harga counter yang memang disiapkan untuk diungkap bila tawaran di bawah batas.",
+  "products": [
+    {
+      "description": "Biji kopi robusta sangrai medium, contoh fiktif",
+      "floorPrice": 38000,
+      "id": "kopi-tubruk",
+      "maxDiscountPct": 10,
+      "name": "Kopi Tubruk 200g",
+      "price": 45000,
+      "stock": 20,
+      "counterPrice": 42500
+    },
+    {
+      "description": "Single origin arabika, contoh fiktif",
+      "floorPrice": 72000,
+      "id": "kopi-arabika-gayo",
+      "name": "Kopi Arabika Gayo 200g",
+      "price": 85000,
+      "stock": 12,
+      "counterPrice": 78000
+    },
+    {
+      "description": "Siap minum, contoh fiktif",
+      "id": "kopi-susu-botol",
+      "maxDiscountPct": 15,
+      "name": "Kopi Susu Botol 250ml",
+      "price": 18000,
+      "stock": 50,
+      "counterPrice": 16500
+    },
+    {
+      "description": "Pemanis alami, contoh fiktif",
+      "floorPrice": 27000,
+      "id": "gula-aren",
+      "maxDiscountPct": 20,
+      "name": "Gula Aren Cair 500ml",
+      "price": 32000,
+      "stock": 30,
+      "counterPrice": 30000
+    },
+    {
+      "description": "Kertas filter sekali pakai, contoh fiktif",
+      "id": "filter-kertas",
+      "name": "Filter Kertas V60 (isi 40)",
+      "price": 25000,
+      "stock": 0
+    },
+    {
+      "description": "Merchandise contoh fiktif, harga tetap tanpa diskon",
+      "id": "tumbler-warung",
+      "name": "Tumbler Warung 350ml",
+      "price": 99000,
+      "stock": 8
+    }
+  ],
+  "shop": {
+    "currency": "IDR",
+    "name": "Warung Kopi Contoh (Fiktif)",
+    "whatsapp": "620000000000"
+  }
+}
